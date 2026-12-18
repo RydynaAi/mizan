@@ -518,14 +518,15 @@ async function pageLive(ticker) {
   try {
     const { Client } = await import("./vendor/gradio-client.js");
     const client = await Client.connect(CFG.live_space, { events: ["data", "status"] });
-    const job = client.submit("/analyze", { ticker: symbol });
+    // Only the language on screen: an English-only run skips translation and needs far less GPU.
+    const job = client.submit("/analyze", { ticker: symbol, language: lang() === "ar" ? "ar" : "en" });
     for await (const msg of job) {
       if (liveRun !== run) { job.cancel?.(); return; }
       if (msg.type === "status") {
         if (msg.stage === "pending" && msg.queue) { startStage(run.current, T("queue", msg.position)); draw(); }
         if (msg.stage === "error") {
           const m = String(msg.message || "");
-          fail(/quota|exceeded|GPU limit/i.test(m) ? T("quota") : m || T("live_failed"));
+          fail(/quota|exceeded|GPU limit/i.test(m) ? T("quota") : /aborted/i.test(m) ? T("gpu_short") : m || T("live_failed"));
           return;
         }
         continue;
@@ -561,6 +562,7 @@ async function pageLive(ticker) {
     const m = String((err && err.message) || "");
     if (/quota|exceeded/i.test(m)) fail(T("quota"));
     // The live Space is missing, private, asleep or still building: say so plainly, never echo token hints.
+    else if (/aborted|exceeding its requested duration/i.test(m)) fail(T("gpu_short"));
     else if (/could not be accessed|could not resolve|401|403|404|not found|sleeping|building/i.test(m)) fail(T("live_unreachable"));
     else fail(`${T("live_failed")} ${m}`);
   }

@@ -118,12 +118,20 @@ class GraphBuilder:
         self.parallel = parallel_analysts
         self.server = build_server(toolkit)
 
-    def collect(self, state: MizanState) -> dict[str, Any]:
+    def fetch(self, ticker: str, as_of: date) -> ResearchBundle:
+        """Gather every fact through the MCP tools. No LLM involved."""
+
         async def gather() -> ResearchBundle:
             async with MizanToolClient(self.server) as client:
-                return await collect(client, state["ticker"], date.fromisoformat(state["as_of"]))
+                return await collect(client, ticker, as_of)
 
-        bundle = run_async(gather())
+        return run_async(gather())
+
+    def collect(self, state: MizanState) -> dict[str, Any]:
+        if state.get("bundle"):  # collected beforehand, e.g. outside a GPU session
+            bundle = load_bundle(state)
+        else:
+            bundle = self.fetch(state["ticker"], date.fromisoformat(state["as_of"]))
         detail = f"{len(bundle.facts.facts)} facts" + (
             f"; failed: {', '.join(bundle.errors)}" if bundle.errors else ""
         )

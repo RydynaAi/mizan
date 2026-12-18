@@ -65,22 +65,38 @@ class MizanGraph:
             self.config.debate.verifier_max_retries,
             self.config.debate.parallel_analysts,
         )
+        self._builder = builder
         self.graph = builder.build().compile(checkpointer=saver)
+
+    def collect(self, ticker: str, as_of: date | str) -> dict[str, Any]:
+        """Run only the data step and return the bundle, to pass to `stream(bundle=...)`."""
+        day = as_of if isinstance(as_of, date) else date.fromisoformat(as_of)
+        return self._builder.fetch(ticker, day).model_dump(mode="json")
 
     @staticmethod
     def thread_id(ticker: str, as_of: date) -> str:
         return f"{ticker}:{as_of.isoformat()}:{uuid.uuid4().hex[:8]}"
 
     def _inputs(
-        self, ticker: str, as_of: date | str, rounds: int | None, language: str | None
+        self,
+        ticker: str,
+        as_of: date | str,
+        rounds: int | None,
+        language: str | None,
+        bundle: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         day = as_of if isinstance(as_of, date) else date.fromisoformat(as_of)
-        return {
+        inputs: dict[str, Any] = {
             "ticker": ticker,
             "as_of": day.isoformat(),
             "rounds": rounds or self.config.debate.rounds,
             "language": language or self.config.language,
         }
+        if bundle is not None:
+            if bundle.get("ticker") != ticker or bundle.get("as_of") != day.isoformat():
+                raise ValueError("The bundle was collected for another ticker or date")
+            inputs["bundle"] = bundle
+        return inputs
 
     def stream(
         self,
@@ -90,12 +106,14 @@ class MizanGraph:
         rounds: int | None = None,
         language: str | None = None,
         thread_id: str | None = None,
+        bundle: dict[str, Any] | None = None,
     ) -> Iterator[ProgressEvent | ResearchResult]:
         """Yield a progress event after every node, then the final result.
 
         `language` is "en", "ar" or "both"; "ar" and "both" add a verified Arabic edition.
+        `bundle` (from `collect`) skips the data step.
         """
-        inputs = self._inputs(ticker, as_of, rounds, language)
+        inputs = self._inputs(ticker, as_of, rounds, language, bundle)
         tid = thread_id or self.thread_id(ticker, date.fromisoformat(inputs["as_of"]))
         yield from self._drive(inputs, tid)
 

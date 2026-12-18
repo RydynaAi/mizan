@@ -208,3 +208,18 @@ def test_resume_unknown_thread_fails(toolkit):
     graph = make_graph(toolkit, ScriptedLLM())
     with pytest.raises(RuntimeError, match="Nothing to resume"):
         graph.resume("nope")
+
+
+def test_precollected_bundle_skips_the_data_step(toolkit, monkeypatch):
+    graph = make_graph(toolkit, ScriptedLLM(bad_drafts=0))
+    bundle = graph.collect("2222.SR", AS_OF)
+
+    def no_fetch(*args, **kwargs):
+        raise AssertionError("data step ran again")
+
+    monkeypatch.setattr(graph._builder, "fetch", no_fetch)
+    events = list(graph.stream("2222.SR", AS_OF, language="en", bundle=bundle))
+    assert isinstance(events[-1], ResearchResult)
+    assert events[0].node == "collect"
+    with pytest.raises(ValueError, match="another ticker"):
+        list(graph.stream("1120.SR", AS_OF, bundle=bundle))

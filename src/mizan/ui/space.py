@@ -53,12 +53,17 @@ def analyze_events(
     as_of: date | None = None,
     news_display: str = "gist",
     save: Saver | None = None,
+    language: str = "both",
 ) -> Iterator[str]:
-    """Run one analysis and yield website events as JSON strings."""
+    """Run one analysis and yield website events as JSON strings.
+
+    `language` "en" skips the Arabic edition, which roughly halves the GPU time of a run.
+    """
     try:
         symbol = normalize_ticker(ticker)
         day = as_of or latest_session_date()
-        for item in stream(symbol, day, None, "both"):
+        lang = language if language in {"en", "ar", "both"} else "both"
+        for item in stream(symbol, day, None, lang):
             if isinstance(item, ResearchResult):
                 report = build_published(item, news_display)
                 if save is not None:
@@ -82,8 +87,10 @@ def build_space_app(
     os.environ.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
     import gradio as gr  # noqa: PLC0415
 
-    def analyze(ticker: str) -> Iterator[str]:
-        yield from analyze_events(stream, ticker, news_display=news_display, save=save)
+    def analyze(ticker: str, language: str = "both") -> Iterator[str]:
+        yield from analyze_events(
+            stream, ticker, news_display=news_display, save=save, language=language
+        )
 
     with gr.Blocks(title="Mizan live analysis") as app:
         gr.Markdown(
@@ -91,6 +98,7 @@ def build_space_app(
             "Research and education only, not investment advice."
         )
         ticker = gr.Textbox(label="Ticker", placeholder="2222")
+        language = gr.Radio(["both", "en", "ar"], value="both", label="Language")
         out = gr.Textbox(label="Events", lines=12)
-        gr.Button("Analyse").click(analyze, ticker, out, api_name="analyze")
+        gr.Button("Analyse").click(analyze, [ticker, language], out, api_name="analyze")
     return app
