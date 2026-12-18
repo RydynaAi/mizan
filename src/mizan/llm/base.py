@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import re
 from abc import ABC, abstractmethod
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any, Literal, TypeVar
 
 from pydantic import BaseModel, ValidationError
@@ -49,6 +51,26 @@ class LLMProvider(ABC):
     @abstractmethod
     def _chat(self, messages: list[ChatMessage], json_schema: dict[str, Any] | None) -> str:
         """Send messages and return the raw text reply."""
+
+    @contextmanager
+    def budget(self, max_tokens: int | None) -> Iterator[None]:
+        """Temporarily raise the output limit for long replies, wrapped providers included."""
+        if max_tokens is None or max_tokens <= self.max_tokens:
+            yield
+            return
+        chain: list[LLMProvider] = []
+        node: LLMProvider | None = self
+        while isinstance(node, LLMProvider):
+            chain.append(node)
+            node = node.__dict__.get("inner")
+        saved = [p.max_tokens for p in chain]
+        for p in chain:
+            p.max_tokens = max_tokens
+        try:
+            yield
+        finally:
+            for p, value in zip(chain, saved, strict=True):
+                p.max_tokens = value
 
     def complete(self, messages: list[ChatMessage]) -> str:
         """Return a free-text reply."""

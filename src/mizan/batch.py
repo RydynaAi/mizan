@@ -121,6 +121,7 @@ def generate_basket(
             continue
         done.append({"ticker": ticker, "rating": entry.rating, "path": entry.path})
     summary = {"as_of": as_of.isoformat(), "done": done, "failed": failed}
+    Path(root).mkdir(parents=True, exist_ok=True)
     (Path(root) / "last-run.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     return summary
 

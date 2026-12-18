@@ -126,8 +126,19 @@ def verify(draft: ReportDraft, facts: dict[str, Fact], source_ids: set[str]) -> 
     )
 
 
-def remove_unsupported(draft: ReportDraft, result: VerificationResult) -> ReportDraft:
-    """Drop every sentence the verifier flagged. Used when correction retries run out."""
+EMPTY_SECTION = {
+    "en": "No statement in this section passed verification.",
+    "ar": "لم تجتز أي عبارة في هذا القسم التحقق.",
+}
+
+
+def remove_unsupported(
+    draft: ReportDraft, result: VerificationResult, language: str = "en"
+) -> ReportDraft:
+    """Drop every sentence the verifier flagged. Used when correction retries run out.
+
+    A section left empty keeps its heading with a short notice, so the report keeps its shape.
+    """
     bad = {i.sentence for i in result.issues}
 
     def keep(text: str) -> str:
@@ -136,8 +147,9 @@ def remove_unsupported(draft: ReportDraft, result: VerificationResult) -> Report
     sections = []
     for section in draft.sections:
         paras = [p for p in (keep(x) for x in section.paragraphs) if p]
-        if paras:
-            sections.append(section.model_copy(update={"paragraphs": paras}))
+        sections.append(
+            section.model_copy(update={"paragraphs": paras or [EMPTY_SECTION[language]]})
+        )
     return draft.model_copy(
         update={
             "title": keep(draft.title) or draft.title,

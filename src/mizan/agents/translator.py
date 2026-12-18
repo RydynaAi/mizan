@@ -30,6 +30,7 @@ HEADINGS_AR = {
 class Translator(Agent):
     name = "translator"
     prompt = "translator"
+    max_tokens = 4096  # full reports are long; the provider default truncates them
 
     def run(
         self,

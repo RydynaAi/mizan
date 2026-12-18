@@ -97,9 +97,12 @@ class Agent:
     def __init__(self, llm: LLMProvider) -> None:
         self.llm = llm
 
+    max_tokens: int | None = None  # per-agent output budget; None uses the provider default
+
     def ask(self, user_content: str, schema: type[T]) -> T:
         messages = [
             ChatMessage(role="system", content=load_prompt(self.prompt)),
             ChatMessage(role="user", content=user_content),
         ]
-        return self.llm.structured(messages, schema)
+        with self.llm.budget(self.max_tokens):
+            return self.llm.structured(messages, schema)

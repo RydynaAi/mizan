@@ -1,7 +1,7 @@
 from datetime import date
 
 from mizan.agents.schemas import ReportDraft, ReportSection
-from mizan.agents.verifier import check_text, numbers_in, remove_unsupported, verify
+from mizan.agents.verifier import EMPTY_SECTION, check_text, numbers_in, remove_unsupported, verify
 from mizan.facts import Fact
 
 D = date(2024, 12, 15)
@@ -61,5 +61,9 @@ def test_verify_and_remove_unsupported():
     assert result.checked_numbers == 4
     cleaned = remove_unsupported(draft, result)
     assert cleaned.executive_summary == "ROE was 13.2% [F:fund.roe]."
-    assert [s.heading for s in cleaned.sections] == ["A", "C"]
+    # an emptied section keeps its heading so the report stays valid (min 3 sections)
+    assert [s.heading for s in cleaned.sections] == ["A", "B", "C"]
+    assert cleaned.sections[1].paragraphs == [EMPTY_SECTION["en"]]
     assert verify(cleaned, FACTS, set()).passed
+    arabic = remove_unsupported(draft, result, language="ar")
+    assert arabic.sections[1].paragraphs == [EMPTY_SECTION["ar"]]

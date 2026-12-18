@@ -100,3 +100,15 @@ def test_factory_selects_provider_and_profile_model(monkeypatch):
     assert isinstance(create_provider(MizanConfig(llm={"provider": "fake"})), FakeProvider)
     with pytest.raises(Exception, match="OPENAI_BASE_URL"):
         create_provider(MizanConfig(llm={"provider": "openai_compatible"}))
+
+
+def test_budget_raises_limit_through_wrappers(tmp_path):
+    from mizan.llm.cache import CachingProvider
+
+    inner = FakeProvider(max_tokens=1200)
+    outer = CachingProvider(inner, tmp_path / "c.sqlite")
+    with outer.budget(4096):
+        assert outer.max_tokens == inner.max_tokens == 4096
+    assert outer.max_tokens == inner.max_tokens == 1200
+    with outer.budget(500):  # never lowers the configured limit
+        assert inner.max_tokens == 1200

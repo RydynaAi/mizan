@@ -144,6 +144,7 @@ class ResearchDirector(Agent):
 class ReportWriter(Agent):
     name = "report_writer"
     prompt = "writer"
+    max_tokens = 4096  # full reports are long; the provider default truncates them
 
     def run(
         self,

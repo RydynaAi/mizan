@@ -268,7 +268,7 @@ class GraphBuilder:
             arabic = translator.run(english, rating, result, arabic)
             result = verify(arabic, facts, sources)
             if not result.passed:
-                arabic = remove_unsupported(arabic, result)
+                arabic = remove_unsupported(arabic, result, language="ar")
         detail = "verified" if result.passed else f"{len(result.issues)} sentence(s) removed"
         return {
             "final_report_ar": arabic.model_dump(mode="json"),
