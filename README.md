@@ -111,7 +111,7 @@ result = graph.run("2222.SR", "2024-12-01")
 print(result.rating, result.confidence)
 print(result.report.executive_summary)
 
-for event in graph.stream("1120.SR", "2024-12-01"):   # live progress for UIs
+for event in graph.stream("1120.SR", "2024-12-01"):  # live progress for UIs
     print(event)
 ```
 
