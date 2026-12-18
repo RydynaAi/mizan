@@ -1,21 +1,206 @@
-# Mizan (ميزان)
+<div align="center">
 
-Open-source multi-agent investment research system for stocks listed on the Saudi Exchange (Tadawul).
+# Mizan
 
-> **Status:** Phase 1 of 7 (foundations). The full README with quickstart, architecture, agent table, backtest results and credits arrives in Phase 7. Design documents live in [`docs/`](docs/).
+### Multi-agent AI equity research for the Saudi Exchange
+
+**Open-source. Local-first. 100% free to run.**
+
+[![CI](https://github.com/RydynaAi/mizan/actions/workflows/ci.yml/badge.svg)](https://github.com/RydynaAi/mizan/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
+[![LangGraph](https://img.shields.io/badge/orchestration-LangGraph-1C3C3C.svg)](https://github.com/langchain-ai/langgraph)
+[![MCP](https://img.shields.io/badge/tools-MCP-8A2BE2.svg)](https://modelcontextprotocol.io)
+[![Status](https://img.shields.io/badge/status-Phase%201%20of%207-orange.svg)](#roadmap)
+
+</div>
+
+---
+
+Give Mizan a Tadawul ticker and a date. A team of specialized AI agents collects the data, analyzes fundamentals, technicals, news and a foundation-model price forecast, screens the stock for Shariah compliance, argues the bull and bear cases against each other, stress-tests the downside, and delivers a cited, bilingual research report. Every number comes from deterministic Python, never from the language model. Every claim traces back to a data point or a source. Nothing ever sees the future.
+
+> Mizan is a research and educational tool. It is **not investment advice** and is **not licensed by the Capital Market Authority**. [Read the full disclaimer.](#disclaimer)
+
+## Why Mizan
+
+| | |
+|---|---|
+| **Numbers you can trust** | Ratios, DCF, WACC, indicators and Shariah ratios are computed in tested Python. The LLM interprets results; it never invents them. |
+| **Zero look-ahead bias** | Every data access is filtered to what was public on the analysis date, using the CMA's own disclosure deadlines (30 days for interim, 90 days for annual statements). Enforced in code and verified by property-based tests. |
+| **Every claim is cited** | Facts carry an id, value, period and source. A Verifier agent rejects any sentence whose number or citation does not match. |
+| **Built for Tadawul** | `.SR` tickers, Sunday-to-Thursday trading weeks, TASI as benchmark, bank-specific valuation, Arabic and English reports. |
+| **Shariah screening built in** | AAOIFI-style debt, cash and income screens with a dividend purification estimate. Indicative, transparent about every proxy, never presented as a fatwa. |
+| **Free from end to end** | Open-weight models through Ollama on a normal laptop. No paid API is required for any feature. Any OpenAI-compatible endpoint can be plugged in, but nothing depends on it. |
+
+## How it works
+
+```mermaid
+flowchart TD
+    IN([Ticker + analysis date]) --> DC[Data Collector]
+    DC -->|MCP tools| F[(Fact registry<br/>point-in-time, cached)]
+    DC --> FA[Fundamental<br/>Analyst]
+    DC --> TA[Technical<br/>Analyst]
+    DC --> FC[Forecast Analyst<br/>Kronos]
+    DC --> NS[News & Sentiment<br/>Analyst]
+    DC --> SH[Shariah<br/>Screener]
+    FA & TA & FC & NS & SH --> BULL[Bull Researcher]
+    BULL <-->|N debate rounds| BEAR[Bear Researcher]
+    BEAR --> RISK[Risk Manager]
+    RISK --> DIR[Research Director]
+    DIR --> RW[Report Writer]
+    RW --> VER{Verifier}
+    VER -->|unsupported claim| RW
+    VER -->|every claim verified| OUT([Cited report<br/>Markdown + HTML])
+```
+
+1. **Collect.** The Data Collector pulls prices, statements and news through Mizan's own MCP server. Raw data is cached locally in DuckDB and filtered to the analysis date on every read.
+2. **Compute.** Deterministic modules produce ratios, valuation, indicators and Shariah screens. Each result becomes a citable fact.
+3. **Analyze.** Five analysts run in parallel, each with a single responsibility and a typed output schema.
+4. **Debate.** Bull and Bear researchers argue opposing cases, citing analyst evidence. The Risk Manager challenges both.
+5. **Decide.** The Research Director issues a rating on a five-level research scale with a confidence score and key reasons.
+6. **Verify.** The Verifier checks every number and citation against the fact registry and sends the draft back until it is clean.
+
+## The agents
+
+| Agent | Responsibility | Built on |
+|---|---|---|
+| Data Collector | Fetches prices, fundamentals and news through MCP tools | FastMCP, yfinance, DuckDB |
+| Fundamental Analyst | Interprets ratios, growth, margins, leverage and valuation | Deterministic finance module |
+| Technical Analyst | Interprets trend, momentum, volatility and volume | In-house indicator library |
+| Forecast Analyst | Probabilistic price and volatility forecast with uncertainty bands | [Kronos-small](https://huggingface.co/NeoQuasar/Kronos-small) |
+| News & Sentiment Analyst | Scores Arabic and English headlines and flags material events | CAMeLBERT sentiment models |
+| Shariah Screener | AAOIFI-style ratio screens and purification estimate | Deterministic finance module |
+| Bull Researcher | Builds the strongest evidence-based positive case | Local LLM |
+| Bear Researcher | Builds the strongest evidence-based negative case | Local LLM |
+| Risk Manager | Downside scenarios, liquidity, concentration, volatility | Local LLM + computed risk metrics |
+| Research Director | Final rating, confidence and key reasons | Local LLM |
+| Verifier | Rejects any unsupported number or claim | Rule-based checks + LLM |
+| Report Writer | Bilingual Markdown and HTML report with citations | Jinja2 templates |
+
+**Rating scale:** Strong Positive · Positive · Neutral · Negative · Strong Negative, each with a 0 to 100 confidence score.
+
+## Quickstart
+
+Requires [uv](https://docs.astral.sh/uv/) and, for the agent pipeline, [Ollama](https://ollama.com).
+
+```bash
+git clone https://github.com/RydynaAi/mizan && cd mizan
+uv sync
+uv run mizan check 2222.SR --date 2024-12-01
+```
+
+`mizan check` runs every deterministic calculation for a ticker on a date and prints the result as JSON: point-in-time prices and statements, ratios, DCF with a sensitivity grid, indicators, and the Shariah screen.
+
+The full agent pipeline arrives in Phase 5:
+
+```bash
+ollama pull qwen3:4b
+uv run mizan analyze 2222.SR --date 2024-12-01 --rounds 1 --lang ar
+```
+
+## Configuration
+
+All settings have sensible defaults. Override them in `.env` (see [`.env.example`](.env.example)), in a YAML file passed with `--config`, or in code.
+
+| Setting | Default | Purpose |
+|---|---|---|
+| `MIZAN_PROFILE` | `default` | `default` uses `qwen3:4b`; `dev` uses `qwen3:1.7b` for fast iteration |
+| `MIZAN_LLM__PROVIDER` | `ollama` | `ollama`, `openai_compatible`, `transformers` or `fake` |
+| `MIZAN_LLM__OPENAI_BASE_URL` | unset | Any OpenAI-compatible endpoint, optional |
+| `MIZAN_DEBATE__ROUNDS` | `1` | Bull vs. bear debate rounds |
+| `MIZAN_SHARIAH__DENOMINATOR` | `market_cap` | `market_cap` (AAOIFI) or `total_assets` |
+| `MIZAN_DATA__INTERIM_REPORT_LAG_DAYS` | `30` | Days after quarter end before a statement counts as public |
+| `MIZAN_DATA__ANNUAL_REPORT_LAG_DAYS` | `90` | Days after year end before annual results count as public |
+| `MIZAN_VALUATION__RISK_FREE_RATE` | `0.05` | CAPM risk-free rate |
+| `MIZAN_VALUATION__EQUITY_RISK_PREMIUM` | `0.065` | CAPM equity risk premium |
+
+Mizan is tuned for an 8 GB laptop: one model in memory at a time, thinking mode off, and short keep-alive so memory is released between agents.
+
+## Platform
+
+Mizan will also run as a free public website:
+
+- **Instant reports** for a sector-diverse basket of 12 Tadawul leaders, regenerated on a schedule by GitHub Actions.
+- **Live analysis** of any ticker on a Hugging Face ZeroGPU Space, with agent progress streamed to the page.
+- **Arabic and English** with full right-to-left support, light and dark themes, a report archive, and a public backtest page.
+
+See [`docs/platform-and-phase-plan.md`](docs/platform-and-phase-plan.md).
+
+## Backtesting
+
+The backtest module replays the full pipeline over historical dates with strict point-in-time filtering and compares the ratings' hit rate and returns against buy-and-hold and TASI.
+
+| Sector | Basket |
+|---|---|
+| Energy | Saudi Aramco (2222) |
+| Banks | Al Rajhi Bank (1120), Saudi National Bank (1180) |
+| Petrochemicals | SABIC (2010), Sipchem (2310) |
+| Telecom | stc (7010) |
+| Food | Almarai (2280) |
+| Retail | Jarir (4190) |
+| Mining | Ma'aden (1211) |
+| Utilities | Saudi Electricity (5110), ACWA Power (2082) |
+| Health Care | Dr. Sulaiman Al Habib (4013) |
+
+Results will be published here in Phase 5.
+
+## Roadmap
+
+- [x] **Phase 1:** Foundations: config, pluggable LLM layer, cached point-in-time data layer, deterministic finance module, CI
+- [ ] **Phase 2:** `mizan-mcp` server exposing all tools to agents and to any MCP client
+- [ ] **Phase 3:** Analyst agents, Shariah screener, Kronos forecasting
+- [ ] **Phase 4:** Debate, risk manager, director, verifier, LangGraph wiring with checkpoints
+- [ ] **Phase 5:** Bilingual report, `mizan analyze`, backtest results
+- [ ] **Phase 6:** Public web platform and live analysis
+- [ ] **Phase 7:** Scheduled refresh, Docker, full documentation
+
+## Extending Mizan
+
+- **New data source:** implement the `PriceProvider`, `FundamentalsProvider` or `NewsProvider` protocol in `src/mizan/data/providers/` and pass it to `MarketData`. Caching and point-in-time filtering apply automatically.
+- **New LLM backend:** subclass `LLMProvider` in `src/mizan/llm/` and implement `_chat`. Structured output, JSON repair and retries are inherited.
+- **New calculation:** add a pure function under `src/mizan/finance/` with tests that pin hand-computed values.
+- Agent and MCP tool guides arrive with Phases 2 and 3.
 
 ## Development
 
 ```bash
 uv sync
-uv run ruff check .
+uv run ruff check . && uv run ruff format --check .
 uv run pytest
 ```
 
+Tests run fully offline against synthetic fixtures and a fake LLM. Tests that touch live services are marked `live` and skipped by default (`uv run pytest -m live` to run them).
+
+## Data sources
+
+Mizan uses each data source only within its published terms and stores only headlines and links for news, never article text. See [`docs/data-sources.md`](docs/data-sources.md) for the full review.
+
+## Credits
+
+Mizan stands on the shoulders of these open-source projects:
+
+| Project | Role in Mizan | License |
+|---|---|---|
+| [TradingAgents](https://github.com/TauricResearch/TradingAgents) | Inspiration for the multi-agent debate design | Apache-2.0 |
+| [FinRobot](https://github.com/AI4Finance-Foundation/FinRobot) | Inspiration for financial agent roles | Apache-2.0 |
+| [Kronos](https://github.com/shiyu-coder/Kronos) | Foundation model for price forecasting | MIT |
+| [OpenBB](https://github.com/OpenBB-finance/OpenBB) | Optional data source via MCP | Apache-2.0 |
+| [LangGraph](https://github.com/langchain-ai/langgraph) | Agent orchestration and checkpoints | MIT |
+| [FastMCP](https://github.com/PrefectHQ/fastmcp) | MCP server framework | Apache-2.0 |
+| [yfinance](https://github.com/ranaroussi/yfinance) | Market data access | Apache-2.0 |
+| [DuckDB](https://github.com/duckdb/duckdb) | Local data cache | MIT |
+| [Ollama](https://github.com/ollama/ollama) | Local model runtime | MIT |
+| [Qwen3](https://github.com/QwenLM/Qwen3) | Default open-weight LLM | Apache-2.0 |
+| [CAMeLBERT](https://huggingface.co/CAMeL-Lab) | Arabic sentiment models | Apache-2.0 |
+| [AraFinNews](https://github.com/ArabicNLP-UK/AraFinNews) | Arabic financial news evaluation data | CC BY-NC 4.0 |
+| [Gradio](https://github.com/gradio-app/gradio) | Live analysis interface | Apache-2.0 |
+
 ## Disclaimer
 
-Mizan is a research and educational tool. Its output is not investment advice, is not a recommendation to buy or sell any security, and is not licensed by the Capital Market Authority (CMA) of Saudi Arabia. Shariah screening results are indicative only and are not a fatwa.
+Mizan is an open-source research and educational tool. Its output is not investment advice, is not a recommendation to buy, sell or hold any security, and is not licensed by or affiliated with the Capital Market Authority (CMA) of Saudi Arabia. Ratings describe the output of an automated research process, not a personal recommendation. Shariah screening results are indicative only and are not a fatwa. Market data may be delayed, incomplete or wrong. Always do your own research and consult a licensed advisor before making investment decisions.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+[MIT](LICENSE)
