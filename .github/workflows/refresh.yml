@@ -86,11 +86,18 @@ jobs:
           key: models-${{ env.OLLAMA_MODEL }}-v1
       - name: Start Ollama
         run: |
-          curl -fsSL https://ollama.com/install.sh | sh
+          set -o pipefail
+          # Network hiccups on runners are common: retry the install and the model download.
+          for i in 1 2 3 4 5; do
+            curl -fsSL --retry 3 https://ollama.com/install.sh | sh && break
+            echo "Ollama install failed (attempt $i), retrying"; sleep $((i * 10))
+          done
+          command -v ollama
           sudo systemctl stop ollama 2>/dev/null || true
           nohup ollama serve > /tmp/ollama.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:11434/api/version && break; sleep 2; done
-          ollama pull "$OLLAMA_MODEL"
+          for i in 1 2 3 4 5; do ollama pull "$OLLAMA_MODEL" && break; sleep $((i * 10)); done
+          ollama list | grep -q "${OLLAMA_MODEL%%:*}"
       - name: Analyse ${{ matrix.ticker }}
         env:
           DAY: ${{ needs.plan.outputs.date }}
