@@ -166,3 +166,20 @@ def test_every_months_thins_dates(md):
     report = run_backtest(md, settings, RulesSignal(), log=lambda _: None)
     assert len(report.dates) == 4
     assert report.metrics[0].periods == 4
+
+
+def test_curve_and_drawdown(md):
+    from mizan.backtest.engine import _max_drawdown
+
+    assert _max_drawdown([100, 120, 90, 130]) == pytest.approx(-0.25)
+    assert _max_drawdown([100, 101]) == 0.0
+    settings = BacktestSettings(
+        start=date(2023, 1, 1),
+        end=date(2023, 12, 31),
+        horizons=[21],
+        tickers=["1111.SR", "2222.SR"],
+    )
+    m = run_backtest(md, settings, RulesSignal(), log=lambda _: None).metrics[0]
+    assert len(m.curve) == m.periods
+    assert m.curve[-1].basket == pytest.approx(100 * (1 + m.basket_return), rel=1e-4)
+    assert m.max_drawdown_basket <= 0

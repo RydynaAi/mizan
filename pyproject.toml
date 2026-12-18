@@ -42,7 +42,7 @@ ml = [
     "tqdm>=4.66",
     "transformers>=4.45",
 ]
-ui = ["gradio>=6.0"]
+ui = ["gradio>=6.0", "huggingface-hub>=0.33"]
 
 [project.scripts]
 mizan = "mizan.cli:main"

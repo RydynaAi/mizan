@@ -115,12 +115,27 @@ class Observation(BaseModel):
     excess: float
 
 
+class CurvePoint(BaseModel):
+    """Value of 100 riyals at the end of each holding period."""
+
+    date: date
+    strategy: float
+    basket: float
+    benchmark: float
+
+
 class HorizonMetrics(BaseModel):
     horizon: int
     observations: int
     directional_signals: int
     hit_rate: float | None = Field(
         None, description="Share of non-neutral signals whose excess return had the same sign"
+    )
+    hit_rate_positive: float | None = Field(
+        None, description="Share of positive ratings that beat the benchmark"
+    )
+    hit_rate_negative: float | None = Field(
+        None, description="Share of negative ratings that lagged the benchmark"
     )
     mean_excess_positive: float | None = None
     mean_excess_negative: float | None = None
@@ -135,6 +150,10 @@ class HorizonMetrics(BaseModel):
         None, description="Compounded equal-weight return of every name (buy and hold)"
     )
     benchmark_return: float | None = Field(None, description="Compounded TASI return")
+    max_drawdown_strategy: float | None = None
+    max_drawdown_basket: float | None = None
+    max_drawdown_benchmark: float | None = None
+    curve: list[CurvePoint] = Field(default_factory=list)
 
 
 class BacktestReport(BaseModel):
@@ -233,6 +252,8 @@ def _metrics(
         same = (directional["score"] > 0) == (directional["excess"] > 0)
         metrics.hit_rate = float(same.mean())
     pos, neg = df[df["score"] > 0], df[df["score"] < 0]
+    metrics.hit_rate_positive = float((pos["excess"] > 0).mean()) if len(pos) else None
+    metrics.hit_rate_negative = float((neg["excess"] < 0).mean()) if len(neg) else None
     metrics.mean_excess_positive = float(pos["excess"].mean()) if len(pos) else None
     metrics.mean_excess_negative = float(neg["excess"].mean()) if len(neg) else None
     ics = []
@@ -245,20 +266,39 @@ def _metrics(
     step = max(1, round(horizon / (21 * every_months)))
     chosen = set(dates[::step])
     strategy = basket = bench = 1.0
-    periods = 0
-    for day, group in df[df["as_of"].isin(chosen)].groupby("as_of"):
-        del day
-        periods += 1
+    curve: list[CurvePoint] = []
+    for _, group in df[df["as_of"].isin(chosen)].groupby("as_of"):
         longs = group[group["score"] > 0]
         strategy *= 1 + (float(longs["ret"].mean()) if len(longs) else 0.0)
         basket *= 1 + float(group["ret"].mean())
         bench *= 1 + float(group["benchmark_ret"].iloc[0])
-    if periods:
-        metrics.periods = periods
+        curve.append(
+            CurvePoint(
+                date=max(group["exit"]),
+                strategy=round(100 * strategy, 4),
+                basket=round(100 * basket, 4),
+                benchmark=round(100 * bench, 4),
+            )
+        )
+    if curve:
+        metrics.periods = len(curve)
         metrics.strategy_return = strategy - 1
         metrics.basket_return = basket - 1
         metrics.benchmark_return = bench - 1
+        metrics.curve = curve
+        for name in ("strategy", "basket", "benchmark"):
+            values = [100.0, *(getattr(p, name) for p in curve)]
+            setattr(metrics, f"max_drawdown_{name}", _max_drawdown(values))
     return metrics
+
+
+def _max_drawdown(values: list[float]) -> float:
+    """Largest peak-to-trough fall, as a negative fraction (0 when it never fell)."""
+    peak, worst = values[0], 0.0
+    for v in values:
+        peak = max(peak, v)
+        worst = min(worst, v / peak - 1)
+    return worst
 
 
 def run_backtest(

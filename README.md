@@ -13,7 +13,7 @@
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 [![LangGraph](https://img.shields.io/badge/orchestration-LangGraph-1C3C3C.svg)](https://github.com/langchain-ai/langgraph)
 [![MCP](https://img.shields.io/badge/tools-MCP-8A2BE2.svg)](https://modelcontextprotocol.io)
-[![Status](https://img.shields.io/badge/status-Phase%205%20of%207-orange.svg)](#roadmap)
+[![Status](https://img.shields.io/badge/status-Phase%206%20of%207-orange.svg)](#roadmap)
 
 </div>
 
@@ -117,7 +117,7 @@ uv run mizan backtest --mode llm --every 3 --tickers 2222.SR 1120.SR   # agents,
 uv sync --extra ui && uv run mizan-ui          # local web app on http://127.0.0.1:7860
 ```
 
-The local app streams each agent's progress, shows the bull and bear debate next to the report, and browses the archive. The public website in Phase 6 follows its own design.
+The local app streams each agent's progress, shows the bull and bear debate next to the report, and browses the archive. The public website is described under [Platform](#platform).
 
 ## Python API
 
@@ -158,13 +158,23 @@ Mizan is tuned for an 8 GB laptop: one model in memory at a time, thinking mode 
 
 ## Platform
 
-Mizan will also run as a free public website:
+Mizan ships a free public website that runs entirely on free Hugging Face hosting:
 
-- **Instant reports** for a sector-diverse basket of 12 Tadawul leaders, regenerated on a schedule by GitHub Actions.
-- **Live analysis** of any ticker on a Hugging Face ZeroGPU Space, with agent progress streamed to the page.
-- **Arabic and English** with full right-to-left support, light and dark themes, a report archive, and a public backtest page.
+- **Instant reports.** The basket's reports are pre-generated and load as static JSON, with no server to run.
+- **Live analysis.** Search any Tadawul ticker and watch each agent finish in real time, served by a ZeroGPU Space through `@gradio/client`. New reports are saved to the archive.
+- **Arabic and English.** One switch flips the language and the whole layout to right-to-left. Light and dark themes, and the same design from phone to desktop.
+- **Every page.** Home with search, live progress with the debate as it is written, the report with price and forecast chart, key numbers, both sides and numbered sources, the archive, the backtest, and the disclaimer.
 
-See [`docs/platform-and-phase-plan.md`](docs/platform-and-phase-plan.md).
+![Report page](docs/design/Report.png)
+
+The site is plain HTML, CSS and JavaScript with no build toolchain. Build and publish it with:
+
+```bash
+uv run mizan site --live-space YOUR_USER/mizan-live
+uv run mizan publish --site dist/site --space YOUR_USER/mizan
+```
+
+See [`docs/deploy.md`](docs/deploy.md) for the full setup.
 
 ## Backtesting
 
@@ -198,7 +208,7 @@ A full `llm` run is 12 stocks × 36 months = 432 pipeline runs, which takes days
 - [x] **Phase 3:** Analyst agents, Shariah screener, Kronos forecasting
 - [x] **Phase 4:** Debate, risk manager, director, verifier, LangGraph wiring with checkpoints
 - [x] **Phase 5:** Bilingual report, `mizan analyze`, basket archive, local UI, backtest engine
-- [ ] **Phase 6:** Public web platform and live analysis
+- [x] **Phase 6:** Public website, ZeroGPU live analysis, Hugging Face publishing
 - [ ] **Phase 7:** Scheduled refresh, Docker, full documentation
 
 ## Extending Mizan
@@ -243,6 +253,7 @@ Mizan stands on the shoulders of these open-source projects:
 | [FinBERT](https://huggingface.co/ProsusAI/finbert) | English financial sentiment model, downloaded at runtime | CC BY-NC-SA 4.0 (non-commercial) |
 | [AraFinNews](https://github.com/ArabicNLP-UK/AraFinNews) | Arabic financial news evaluation data | CC BY-NC 4.0 |
 | [Gradio](https://github.com/gradio-app/gradio) | Live analysis interface | Apache-2.0 |
+| [@gradio/client](https://www.npmjs.com/package/@gradio/client) | Website connection to the live Space (vendored) | Apache-2.0 |
 
 ## Disclaimer
 

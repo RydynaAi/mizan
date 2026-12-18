@@ -214,6 +214,22 @@ def main(argv: list[str] | None = None) -> int:
     bt.add_argument("--every", type=int, default=1, help="Use every Nth month-end")
     bt.add_argument("--tickers", nargs="*", default=None)
     bt.add_argument("--out", type=Path, default=Path("backtest/results"))
+    site = sub.add_parser("site", help="Build the static public website")
+    site.add_argument("--outputs", type=Path, default=Path("outputs"), help="Report archive")
+    site.add_argument("--backtest", type=Path, default=Path("backtest/results"))
+    site.add_argument("--dest", type=Path, default=Path("dist/site"))
+    site.add_argument("--live-space", default=None, help="HF Space id for live analysis")
+    site.add_argument(
+        "--data-url",
+        action="append",
+        default=None,
+        help="Extra archive base URL (e.g. a HF dataset), repeatable",
+    )
+    pub = sub.add_parser("publish", help="Upload the website and/or reports to Hugging Face")
+    pub.add_argument("--site", type=Path, default=None, help="Built website folder")
+    pub.add_argument("--space", default=None, help="Static Space id for the website")
+    pub.add_argument("--outputs", type=Path, default=None, help="Report archive to upload")
+    pub.add_argument("--dataset", default=None, help="Dataset id for the reports")
     agents = sub.add_parser("analysts", help="Run the data collector and the five analysts")
     agents.add_argument("ticker")
     agents.add_argument("--date", type=date.fromisoformat, default=date.today())
@@ -228,6 +244,23 @@ def main(argv: list[str] | None = None) -> int:
         )
         sys.stdout.write(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
         sys.stderr.write(f"\n{DISCLAIMER_EN}\n")
+        return 0
+    if args.command == "site":
+        from mizan.site import SiteConfig, build_site  # noqa: PLC0415
+
+        cfg = SiteConfig(data=["data/", *(args.data_url or [])], live_space=args.live_space)
+        out = build_site(args.dest, args.outputs, args.backtest, cfg)
+        sys.stdout.write(f"Website written to {out}\n")
+        return 0
+    if args.command == "publish":
+        from mizan import publish  # noqa: PLC0415
+
+        if args.outputs and args.dataset:
+            url = publish.publish_archive(args.outputs, args.dataset)
+            sys.stdout.write(f"Reports uploaded: {url}\n")
+        if args.site and args.space:
+            url = publish.publish_site(args.site, args.space)
+            sys.stdout.write(f"Website uploaded: {url}\n")
         return 0
     if args.command in {"basket", "backtest"}:
         if args.command == "basket":

@@ -2137,6 +2137,7 @@ ml = [
 ]
 ui = [
     { name = "gradio" },
+    { name = "huggingface-hub" },
 ]
 
 [package.dev-dependencies]
@@ -2157,6 +2158,7 @@ requires-dist = [
     { name = "gradio", marker = "extra == 'ui'", specifier = ">=6.0" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "huggingface-hub", marker = "extra == 'ml'", specifier = ">=0.33" },
+    { name = "huggingface-hub", marker = "extra == 'ui'", specifier = ">=0.33" },
     { name = "jinja2", specifier = ">=3.1" },
     { name = "langgraph", specifier = ">=1.0" },
     { name = "langgraph-checkpoint-sqlite", specifier = ">=3.0" },

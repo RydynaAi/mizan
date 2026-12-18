@@ -140,6 +140,12 @@ class ReportSection(BaseModel):
 class ReportDraft(BaseModel):
     title: str
     executive_summary: str
+    bull_case: str = Field(
+        default="", description="The strongest argument for the stock in one sentence, cited"
+    )
+    bear_case: str = Field(
+        default="", description="The strongest argument against the stock in one sentence, cited"
+    )
     sections: list[ReportSection] = Field(min_length=3, max_length=9)
 
 

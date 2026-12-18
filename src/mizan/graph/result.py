@@ -28,6 +28,7 @@ class ProgressEvent(BaseModel):
     label: str
     status: str = "done"
     detail: str | None = None
+    text: str | None = Field(None, description="Short excerpt, e.g. a debate thesis")
 
 
 class ResearchResult(BaseModel):

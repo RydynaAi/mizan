@@ -367,6 +367,16 @@
           "title": "Executive Summary",
           "type": "string"
         },
+        "bull_case": {
+          "default": "",
+          "title": "Bull Case",
+          "type": "string"
+        },
+        "bear_case": {
+          "default": "",
+          "title": "Bear Case",
+          "type": "string"
+        },
         "sections": {
           "items": {
             "$ref": "#/$defs/ReportSection"
@@ -793,7 +803,7 @@
   "description": "Everything the website needs to show one report. Bump SCHEMA_VERSION on breaking changes.",
   "properties": {
     "schema_version": {
-      "default": "1.0",
+      "default": "1.1",
       "title": "Schema Version",
       "type": "string"
     },

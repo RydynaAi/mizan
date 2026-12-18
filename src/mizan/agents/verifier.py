@@ -105,7 +105,12 @@ def check_text(
 
 def verify(draft: ReportDraft, facts: dict[str, Fact], source_ids: set[str]) -> VerificationResult:
     """Check every sentence of the draft against the fact registry."""
-    parts = [("title", draft.title), ("executive_summary", draft.executive_summary)]
+    parts = [
+        ("title", draft.title),
+        ("executive_summary", draft.executive_summary),
+        ("bull_case", draft.bull_case),
+        ("bear_case", draft.bear_case),
+    ]
     for i, section in enumerate(draft.sections):
         for j, para in enumerate(section.paragraphs):
             parts.append((f"sections[{i}].paragraphs[{j}]", para))
@@ -137,6 +142,8 @@ def remove_unsupported(draft: ReportDraft, result: VerificationResult) -> Report
         update={
             "title": keep(draft.title) or draft.title,
             "executive_summary": keep(draft.executive_summary),
+            "bull_case": keep(draft.bull_case),
+            "bear_case": keep(draft.bear_case),
             "sections": sections,
         }
     )

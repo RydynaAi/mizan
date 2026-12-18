@@ -1,0 +1,3 @@
+# Mizan with the model stack. Pin to a tag or commit for reproducible deploys.
+mizan[ml,ui] @ git+https://github.com/RydynaAi/mizan@main
+torch>=2.8

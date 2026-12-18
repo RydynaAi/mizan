@@ -87,8 +87,11 @@ def load_turns(state: MizanState) -> list[DebateTurn]:
     return [DebateTurn.model_validate(t) for t in state.get("debate", [])]
 
 
-def _event(node: str, detail: str | None = None) -> list[dict[str, Any]]:
-    return [{"node": node, "label": LABELS[node], "status": "done", "detail": detail}]
+def _event(node: str, detail: str | None = None, text: str | None = None) -> list[dict[str, Any]]:
+    event = {"node": node, "label": LABELS[node], "status": "done", "detail": detail}
+    if text:
+        event["text"] = text
+    return [event]
 
 
 def run_async(coro: Any) -> Any:
@@ -166,7 +169,7 @@ class GraphBuilder:
             )
             update: dict[str, Any] = {
                 "debate": [turn.model_dump(mode="json")],
-                "progress": _event(side, f"round {state['round']}"),
+                "progress": _event(side, f"round {state['round']}", turn.thesis),
             }
             if side == "bear":
                 update["round"] = state["round"] + 1

@@ -14,6 +14,7 @@ class BasketStock(BaseModel):
     ticker: str
     sector: str
     name: str
+    name_ar: str | None = None
     aliases: list[str] = Field(default_factory=list)
 
 

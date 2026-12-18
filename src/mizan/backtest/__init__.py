@@ -3,6 +3,7 @@
 from mizan.backtest.engine import (
     BacktestReport,
     BacktestSettings,
+    CurvePoint,
     HorizonMetrics,
     LLMSignal,
     Observation,
@@ -16,6 +17,7 @@ from mizan.backtest.engine import (
 __all__ = [
     "BacktestReport",
     "BacktestSettings",
+    "CurvePoint",
     "HorizonMetrics",
     "LLMSignal",
     "Observation",

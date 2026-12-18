@@ -27,13 +27,15 @@ from mizan.facts import Fact, Source
 from mizan.finance.indicators import sma
 from mizan.graph.result import ResearchResult
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"
 Lang = Literal["en", "ar"]
 
 
 class LocalizedReport(BaseModel):
     title: str
     executive_summary: str
+    bull_case: str = ""
+    bear_case: str = ""
     sections: list[ReportSection]
     verified: bool
 
