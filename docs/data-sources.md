@@ -5,7 +5,7 @@ Reviewed 2026-12-18. Mizan only uses a source within its published terms. This f
 ## Rules Mizan applies to all news
 
 - Store only the **headline, publisher, publication time and link**. Article bodies are never fetched or stored.
-- Sentiment runs on the headline. Reports link out to the original article.
+- Sentiment runs on the headline. Reports show a short gist written by Mizan in its own words, never the publisher's headline verbatim, and link out to the original article (`MIZAN_DATA__NEWS_DISPLAY=gist`, the default).
 - Default configuration ships with **no third-party RSS feeds enabled**. Users add feeds in `MIZAN_DATA__RSS_FEEDS` for their own personal use, under each feed's terms.
 
 ## Sources

@@ -2,14 +2,30 @@
 
 from __future__ import annotations
 
+import functools
 import json
+import threading
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from typing import Any, TypeVar
 
 import duckdb
 import pandas as pd
 
 from mizan.data.models import PRICE_COLUMNS, CompanyProfile, NewsItem
+
+F = TypeVar("F", bound=Callable[..., Any])
+
+
+def _locked(method: F) -> F:
+    @functools.wraps(method)
+    def wrapper(self: DataCache, *args: Any, **kwargs: Any) -> Any:
+        with self._lock:
+            return method(self, *args, **kwargs)
+
+    return wrapper  # type: ignore[return-value]
+
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS prices (
@@ -44,12 +60,18 @@ class DataCache:
         self.path = Path(path)
         if str(path) != ":memory:":
             self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._con = duckdb.connect(str(path))
-        self._con.execute(_SCHEMA)
+        self._root = duckdb.connect(str(path))
+        self._root.execute(_SCHEMA)
+        self._lock = threading.RLock()
+
+    @property
+    def _con(self) -> duckdb.DuckDBPyConnection:
+        return self._root.cursor()
 
     def close(self) -> None:
-        self._con.close()
+        self._root.close()
 
+    @_locked
     def last_fetch(
         self, ticker: str, kind: str
     ) -> tuple[datetime, date | None, date | None] | None:
@@ -59,6 +81,7 @@ class DataCache:
         ).fetchone()
         return (row[0], row[1], row[2]) if row else None
 
+    @_locked
     def is_fresh(
         self,
         ticker: str,
@@ -79,23 +102,27 @@ class DataCache:
             return True
         return covers and _utcnow() - fetched_at < ttl
 
+    @_locked
     def _log(self, ticker: str, kind: str, start: date | None, end: date | None) -> None:
         self._con.execute(
             "INSERT OR REPLACE INTO fetch_log VALUES (?, ?, ?, ?, ?)",
             [ticker, kind, _utcnow(), start, end],
         )
 
+    @_locked
     def put_prices(self, ticker: str, df: pd.DataFrame, start: date, end: date) -> None:
         if not df.empty:
             frame = df.reindex(columns=PRICE_COLUMNS).copy()
             frame.insert(0, "date", pd.DatetimeIndex(frame.index).date)
             frame.insert(0, "ticker", ticker)
             frame["fetched_at"] = _utcnow()
-            self._con.register("incoming", frame.reset_index(drop=True))
-            self._con.execute("INSERT OR REPLACE INTO prices SELECT * FROM incoming")
-            self._con.unregister("incoming")
+            cur = self._con
+            cur.register("incoming", frame.reset_index(drop=True))
+            cur.execute("INSERT OR REPLACE INTO prices SELECT * FROM incoming")
+            cur.unregister("incoming")
         self._log(ticker, "prices", start, end)
 
+    @_locked
     def get_prices(
         self, ticker: str, start: date | None = None, end: date | None = None
     ) -> pd.DataFrame:
@@ -108,17 +135,20 @@ class DataCache:
             return pd.DataFrame(columns=PRICE_COLUMNS, index=pd.DatetimeIndex([], name="date"))
         return df.set_index(pd.DatetimeIndex(df.pop("date"), name="date"))
 
+    @_locked
     def put_statements(self, ticker: str, df: pd.DataFrame) -> None:
         if not df.empty:
             frame = df[["statement", "freq", "period_end", "item", "value"]].copy()
             frame["period_end"] = pd.to_datetime(frame["period_end"]).dt.date
             frame.insert(0, "ticker", ticker)
             frame["fetched_at"] = _utcnow()
-            self._con.register("incoming", frame.reset_index(drop=True))
-            self._con.execute("INSERT OR REPLACE INTO statements SELECT * FROM incoming")
-            self._con.unregister("incoming")
+            cur = self._con
+            cur.register("incoming", frame.reset_index(drop=True))
+            cur.execute("INSERT OR REPLACE INTO statements SELECT * FROM incoming")
+            cur.unregister("incoming")
         self._log(ticker, "statements", None, None)
 
+    @_locked
     def get_statements(self, ticker: str) -> pd.DataFrame:
         return self._con.execute(
             "SELECT statement, freq, period_end, item, value FROM statements WHERE ticker=? "
@@ -126,6 +156,7 @@ class DataCache:
             [ticker],
         ).df()
 
+    @_locked
     def put_news(self, ticker: str, items: list[NewsItem]) -> None:
         now = _utcnow()
         rows = [
@@ -138,6 +169,7 @@ class DataCache:
             )
         self._log(ticker, "news", None, None)
 
+    @_locked
     def get_news(self, ticker: str) -> list[NewsItem]:
         rows = self._con.execute(
             "SELECT id, title, url, publisher, published_at, lang, feed FROM news "
@@ -158,6 +190,7 @@ class DataCache:
             for r in rows
         ]
 
+    @_locked
     def put_profile(self, profile: CompanyProfile) -> None:
         self._con.execute(
             "INSERT OR REPLACE INTO profiles VALUES (?, ?, ?)",
@@ -165,6 +198,7 @@ class DataCache:
         )
         self._log(profile.ticker, "profile", None, None)
 
+    @_locked
     def get_profile(self, ticker: str) -> CompanyProfile | None:
         row = self._con.execute("SELECT payload FROM profiles WHERE ticker=?", [ticker]).fetchone()
         return CompanyProfile.model_validate(json.loads(row[0])) if row else None

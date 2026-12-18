@@ -46,6 +46,8 @@ class DataSettings(BaseModel):
     news_max_items: int = 40
     rss_feeds: list[str] = Field(default_factory=list)
     allow_personal_use_only_sources: bool = True
+    news_display: Literal["gist", "headline", "link_only"] = "gist"
+    shariah_overrides_path: Path | None = None
 
 
 class ValuationSettings(BaseModel):

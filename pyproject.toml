@@ -19,6 +19,7 @@ classifiers = [
 ]
 dependencies = [
     "duckdb>=1.1",
+    "fastmcp>=2.10",
     "feedparser>=6.0",
     "httpx>=0.27",
     "numpy>=1.26",
@@ -34,6 +35,7 @@ transformers = ["transformers>=4.45", "torch>=2.4", "accelerate>=0.34"]
 
 [project.scripts]
 mizan = "mizan.cli:main"
+mizan-mcp = "mizan.mcp_server.__main__:main"
 
 [dependency-groups]
 dev = [
@@ -61,7 +63,7 @@ select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF", "PT", "ANN", "C4", "
 ignore = ["PLR0913", "PLR0917", "PLR0915", "PLR2004", "PLR0911", "ANN401", "RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["ANN", "PLR2004"]
+"tests/**" = ["ANN", "PLR2004", "PLC0415"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
