@@ -1,0 +1,16 @@
+# Backtest and pre-generated report basket. One or more liquid names per sector.
+# aliases are used to match headlines in RSS feeds (English and Arabic).
+benchmark: "^TASI.SR"
+stocks:
+  - {ticker: "2222.SR", sector: Energy, name: Saudi Aramco, aliases: [aramco, "أرامكو"]}
+  - {ticker: "1120.SR", sector: Banks, name: Al Rajhi Bank, aliases: [al rajhi, alrajhi, "الراجحي"]}
+  - {ticker: "1180.SR", sector: Banks, name: Saudi National Bank, aliases: [snb, saudi national bank, "البنك الأهلي"]}
+  - {ticker: "2010.SR", sector: Petrochemicals, name: SABIC, aliases: [sabic, "سابك"]}
+  - {ticker: "2310.SR", sector: Petrochemicals, name: Sipchem, aliases: [sipchem, "سبكيم"]}
+  - {ticker: "7010.SR", sector: Telecom, name: stc, aliases: [stc, saudi telecom, "الاتصالات السعودية"]}
+  - {ticker: "2280.SR", sector: Food, name: Almarai, aliases: [almarai, "المراعي"]}
+  - {ticker: "4190.SR", sector: Retail, name: Jarir, aliases: [jarir, "جرير"]}
+  - {ticker: "1211.SR", sector: Mining, name: Ma'aden, aliases: [maaden, "ma'aden", "معادن"]}
+  - {ticker: "5110.SR", sector: Utilities, name: Saudi Electricity, aliases: [saudi electricity, "الكهرباء السعودية"]}
+  - {ticker: "2082.SR", sector: Utilities, name: ACWA Power, aliases: [acwa, "أكوا باور"]}
+  - {ticker: "4013.SR", sector: Health Care, name: Dr. Sulaiman Al Habib, aliases: [al habib, "الحبيب"]}
