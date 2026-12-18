@@ -558,7 +558,11 @@ async function pageLive(ticker) {
       }
     }
   } catch (err) {
-    fail(/quota|exceeded/i.test(String(err && err.message)) ? T("quota") : `${T("live_failed")} ${err && err.message ? err.message : ""}`);
+    const m = String((err && err.message) || "");
+    if (/quota|exceeded/i.test(m)) fail(T("quota"));
+    // The live Space is missing, private, asleep or still building: say so plainly, never echo token hints.
+    else if (/could not be accessed|could not resolve|401|403|404|not found|sleeping|building/i.test(m)) fail(T("live_unreachable"));
+    else fail(`${T("live_failed")} ${m}`);
   }
 }
 

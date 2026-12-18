@@ -25,7 +25,9 @@ uv run mizan publish --outputs outputs --dataset YOUR_USER/mizan-reports
 
 ## 3. Live-analysis Space (ZeroGPU)
 
-1. Create a new Space, SDK **Gradio**, hardware **ZeroGPU**, name it e.g. `mizan-live`.
+The quickest way: set the repository variable `HF_LIVE_SPACE` (e.g. `YOUR_USER/mizan-live`) next to the `HF_TOKEN` secret, then run **Actions > Deploy live analysis**. It creates a public ZeroGPU Gradio Space and uploads the app, with no secret stored in it. Your account must be allowed to host ZeroGPU Spaces. By hand instead:
+
+1. Create a new **public** Space, SDK **Gradio**, hardware **ZeroGPU**, name it e.g. `mizan-live`. A private Space answers the website with 401.
 2. Upload the three files in [`spaces/live/`](../spaces/live).
 3. In the Space settings add the variable `MIZAN_ARCHIVE_DATASET=YOUR_USER/mizan-reports` and the secret `HF_TOKEN` so live reports are saved to the archive. Both are optional.
 4. `MIZAN_PROFILE=dev` (the default here) uses Qwen3-1.7B. ZeroGPU gives each visitor a daily GPU allowance (about 2 minutes without signing in, 5 minutes for a free account), and one analysis makes 12 to 15 model calls, so the small model is what fits. Set `MIZAN_PROFILE=default` for Qwen3-4B if most visitors sign in.

@@ -1,0 +1,42 @@
+# Creates or updates the public ZeroGPU Space behind the website's live analysis.
+# Run it once by hand (Actions > Deploy live analysis > Run workflow) and again after
+# changing spaces/live/. Uses the same secret and variables as refresh.yml:
+#   secret   HF_TOKEN        write token
+#   variable HF_LIVE_SPACE   e.g. your-user/mizan-live
+#   variable HF_DATASET      e.g. your-user/mizan-reports   (optional)
+name: Deploy live analysis
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-live
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_LIVE_SPACE: ${{ vars.HF_LIVE_SPACE }}
+      HF_DATASET: ${{ vars.HF_DATASET }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - run: uv sync --locked --extra ui
+      - name: Check settings
+        run: |
+          if [ -z "$HF_TOKEN" ] || [ -z "$HF_LIVE_SPACE" ]; then
+            echo "::error::Set the HF_TOKEN secret and the HF_LIVE_SPACE variable first."; exit 1
+          fi
+      - name: Deploy the Space
+        run: |
+          args=(--live-space "$HF_LIVE_SPACE")
+          if [ -n "$HF_DATASET" ]; then args+=(--dataset "$HF_DATASET"); fi
+          uv run --no-sync mizan publish "${args[@]}"

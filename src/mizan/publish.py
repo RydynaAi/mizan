@@ -41,6 +41,45 @@ def publish_site(folder: str | Path, space_id: str, token: str | None = None) ->
     return f"https://huggingface.co/spaces/{space_id}"
 
 
+ZERO_GPU = "zero-a10g"
+LIVE_FILES = ["app.py", "requirements.txt", "README.md"]
+
+
+def publish_live(
+    folder: str | Path,
+    space_id: str,
+    dataset_id: str | None = None,
+    token: str | None = None,
+) -> str:
+    """Create or update the public ZeroGPU Gradio Space that runs live analysis.
+
+    The Space is public so the website can call it without any token. No secret is
+    stored in it; saving live reports to the dataset needs a token the owner adds by hand.
+    """
+    api = _api(token)
+    api.create_repo(
+        space_id,
+        repo_type="space",
+        space_sdk="gradio",
+        space_hardware=ZERO_GPU,
+        private=False,
+        exist_ok=True,
+    )
+    api.update_repo_settings(space_id, repo_type="space", private=False)
+    api.upload_folder(
+        repo_id=space_id,
+        repo_type="space",
+        folder_path=str(folder),
+        allow_patterns=LIVE_FILES,
+        commit_message="Update Mizan live analysis",
+    )
+    if dataset_id:
+        api.add_space_variable(space_id, "MIZAN_ARCHIVE_DATASET", dataset_id)
+    if str(api.get_space_runtime(space_id).requested_hardware or "") != ZERO_GPU:
+        api.request_space_hardware(space_id, ZERO_GPU)
+    return f"https://huggingface.co/spaces/{space_id}"
+
+
 def publish_archive(outputs: str | Path, dataset_id: str, token: str | None = None) -> str:
     """Upload a local report archive (index and every report) to a dataset."""
     api = _api(token)

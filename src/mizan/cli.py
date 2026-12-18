@@ -216,6 +216,9 @@ def run_hosting(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
         if args.site and args.space:
             url = publish.publish_site(args.site, args.space)
             sys.stdout.write(f"Website uploaded: {url}\n")
+        if args.live_space:
+            url = publish.publish_live(args.live_folder, args.live_space, args.dataset)
+            sys.stdout.write(f"Live analysis Space uploaded: {url}\n")
         return 0
     return 0
 
@@ -264,6 +267,8 @@ def main(argv: list[str] | None = None) -> int:
     pub.add_argument("--space", default=None, help="Static Space id for the website")
     pub.add_argument("--outputs", type=Path, default=None, help="Report archive to upload")
     pub.add_argument("--dataset", default=None, help="Dataset id for the reports")
+    pub.add_argument("--live-space", default=None, help="ZeroGPU Space id for live analysis")
+    pub.add_argument("--live-folder", type=Path, default=Path("spaces/live"))
     arc = sub.add_parser("archive", help="Maintain the report archive")
     arc.add_argument("action", choices=["pull", "reindex"])
     arc.add_argument("--outputs", type=Path, default=Path("outputs"))
