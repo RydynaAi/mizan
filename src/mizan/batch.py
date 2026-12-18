@@ -15,6 +15,7 @@ from mizan.basket import load_basket
 from mizan.config import MizanConfig
 from mizan.graph.result import ResearchResult
 from mizan.report import build_published, write_outputs
+from mizan.report.contract import PublishedReport
 
 INDEX_NAME = "index.json"
 
@@ -68,18 +69,23 @@ def save_index(index: ArchiveIndex, root: str | Path) -> Path:
 
 def archive_result(result: ResearchResult, root: str | Path, news_display: str) -> ArchiveEntry:
     """Write one result's report files and add it to the archive index."""
+    return archive_published(build_published(result, news_display), root)
+
+
+def archive_published(report: PublishedReport, root: str | Path) -> ArchiveEntry:
+    """Write a published report's files and add it to the archive index."""
     root = Path(root)
-    files = write_outputs(build_published(result, news_display), root)
+    files = write_outputs(report, root)
     entry = ArchiveEntry(
-        ticker=result.ticker,
-        as_of=result.as_of,
-        company=result.company,
-        sector=result.sector,
-        rating=result.rating,
-        confidence=result.confidence,
+        ticker=report.ticker,
+        as_of=report.as_of,
+        company=report.company,
+        sector=report.sector,
+        rating=report.rating,
+        confidence=report.confidence,
         path=files[0].parent.relative_to(root).as_posix(),
-        generated_at=result.generated_at,
-        llm=result.llm,
+        generated_at=report.generated_at,
+        llm=report.llm,
     )
     index = load_index(root)
     index.upsert(entry)

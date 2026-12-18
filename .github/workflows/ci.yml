@@ -59,3 +59,29 @@ jobs:
         run: docker build -t mizan:ci .
       - name: Smoke test
         run: docker run --rm mizan:ci mizan --version
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Launcher script parses
+        shell: pwsh
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD\scripts\windows\start-mizan.ps1", [ref]$null, [ref]$errors) | Out-Null
+          if ($errors) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - name: Local website starts on Windows
+        shell: pwsh
+        run: |
+          uv sync --locked --extra ui
+          $p = Start-Process uv -ArgumentList "run","--no-sync","mizan","serve","--no-browser","--port","7860" -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 60 -and -not $ok; $i++) {
+            Start-Sleep -Seconds 2
+            try { $ok = (Invoke-WebRequest http://127.0.0.1:7860/live/config -UseBasicParsing).StatusCode -eq 200 } catch {}
+          }
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          if (-not $ok) { Write-Error "mizan serve did not start"; exit 1 }

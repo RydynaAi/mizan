@@ -517,7 +517,9 @@ async function pageLive(ticker) {
 
   try {
     const { Client } = await import("./vendor/gradio-client.js");
-    const client = await Client.connect(CFG.live_space, { events: ["data", "status"] });
+    // A path ("/live/") means the same local server (`mizan serve`); otherwise a Space id or URL.
+    const target = CFG.live_space.startsWith("/") ? new URL(CFG.live_space, location.href).href : CFG.live_space;
+    const client = await Client.connect(target, { events: ["data", "status"] });
     // Only the language on screen: an English-only run skips translation and needs far less GPU.
     const job = client.submit("/analyze", { ticker: symbol, language: lang() === "ar" ? "ar" : "en" });
     for await (const msg of job) {

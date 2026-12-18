@@ -1,0 +1,84 @@
+<#
+  Mizan one-click launcher for Windows 10/11. Free, no account and no API key.
+
+  1. Installs uv (Python manager) and Ollama (local model runner) if they are missing,
+     using their official installers.
+  2. Starts Ollama and downloads the model once (qwen3:4b by default, about 2.5 GB).
+  3. Installs Mizan's Python packages (first run only, a few minutes).
+  4. Opens Mizan in your browser at http://127.0.0.1:7860 with unlimited live analysis.
+
+  Options:  -Model qwen3:1.7b   smaller and faster model
+            -Port 7861           another port
+  Everything stays on this computer; the server only listens on 127.0.0.1.
+#>
+param(
+    [string]$Model = $(if ($env:MIZAN_MODEL) { $env:MIZAN_MODEL } else { "qwen3:4b" }),
+    [int]$Port = 7860
+)
+$ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
+$Root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
+Set-Location $Root
+
+function Say($text) { Write-Host "`n==> $text" -ForegroundColor Green }
+function Have($name) { [bool](Get-Command $name -ErrorAction SilentlyContinue) }
+function Add-ToPath($dir) {
+    if ((Test-Path $dir) -and -not ($env:Path -split ";" -contains $dir)) { $env:Path = "$dir;$env:Path" }
+}
+
+# --- uv ---------------------------------------------------------------------------------
+Add-ToPath (Join-Path $env:USERPROFILE ".local\bin")
+if (-not (Have "uv")) {
+    Say "Installing uv (official installer from astral.sh)"
+    Invoke-RestMethod https://astral.sh/uv/install.ps1 | Invoke-Expression
+    Add-ToPath (Join-Path $env:USERPROFILE ".local\bin")
+    if (-not (Have "uv")) { throw "uv did not install. Close this window and run Start-Mizan.bat again." }
+}
+
+# --- Ollama -----------------------------------------------------------------------------
+Add-ToPath (Join-Path $env:LOCALAPPDATA "Programs\Ollama")
+if (-not (Have "ollama")) {
+    Say "Installing Ollama"
+    if (Have "winget") {
+        winget install --exact --id Ollama.Ollama --accept-package-agreements --accept-source-agreements
+    } else {
+        $setup = Join-Path $env:TEMP "OllamaSetup.exe"
+        Invoke-WebRequest https://ollama.com/download/OllamaSetup.exe -OutFile $setup
+        Start-Process $setup -Wait
+    }
+    Add-ToPath (Join-Path $env:LOCALAPPDATA "Programs\Ollama")
+    if (-not (Have "ollama")) { throw "Ollama did not install. Install it from https://ollama.com/download and run this again." }
+}
+
+function Ollama-Up {
+    try { Invoke-RestMethod http://127.0.0.1:11434/api/version -TimeoutSec 2 | Out-Null; return $true }
+    catch { return $false }
+}
+if (-not (Ollama-Up)) {
+    Say "Starting Ollama"
+    Start-Process ollama -ArgumentList "serve" -WindowStyle Hidden
+    for ($i = 0; $i -lt 60 -and -not (Ollama-Up); $i++) { Start-Sleep -Seconds 1 }
+    if (-not (Ollama-Up)) { throw "Ollama is not answering on port 11434. Open the Ollama app and try again." }
+}
+
+$installed = (ollama list) -join "`n"
+if ($installed -notmatch [regex]::Escape($Model)) {
+    Say "Downloading the model $Model (once; this can take a while)"
+    ollama pull $Model
+    if ($LASTEXITCODE -ne 0) { throw "Could not download $Model. Check the internet connection and try again." }
+}
+
+# --- Mizan ------------------------------------------------------------------------------
+Say "Preparing Mizan (the first run downloads its Python packages)"
+uv sync --extra ui --extra ml
+if ($LASTEXITCODE -ne 0) { throw "Installing Mizan's packages failed." }
+
+$env:MIZAN_LLM__PROVIDER = "ollama"
+$env:MIZAN_LLM__MODEL = $Model
+$env:MIZAN_LLM__TIMEOUT_S = "1800"        # a laptop CPU can take minutes per step
+$env:MIZAN_LLM__OLLAMA_NUM_CTX = "16384"  # room for the full report
+$env:MIZAN_FORECAST__DEVICE = "cpu"
+$env:GRADIO_ANALYTICS_ENABLED = "False"
+
+Say "Opening Mizan at http://127.0.0.1:$Port  (keep this window open; Ctrl+C stops it)"
+uv run --no-sync mizan serve --port $Port

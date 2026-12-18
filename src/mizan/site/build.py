@@ -53,7 +53,9 @@ def connect_sources(config: SiteConfig) -> list[str]:
             if origin == "https://huggingface.co":  # files may redirect to HF's CDN hosts
                 hosts += ["https://*.huggingface.co", "https://*.hf.co"]
     live = config.live_space
-    if live:
+    if live and live.startswith("/"):
+        pass  # served by the same server (`mizan serve`): 'self' already allows it
+    elif live:
         origin = _origin(live)
         if origin:
             hosts += [origin, origin.replace("http", "ws", 1)]

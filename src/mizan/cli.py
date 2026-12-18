@@ -262,6 +262,10 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Extra archive base URL (e.g. a HF dataset), repeatable",
     )
+    serve = sub.add_parser("serve", help="Run the website locally with unlimited live analysis")
+    serve.add_argument("--outputs", type=Path, default=Path("outputs"))
+    serve.add_argument("--port", type=int, default=7860)
+    serve.add_argument("--no-browser", action="store_true", help="Do not open the browser")
     pub = sub.add_parser("publish", help="Upload the website and/or reports to Hugging Face")
     pub.add_argument("--site", type=Path, default=None, help="Built website folder")
     pub.add_argument("--space", default=None, help="Static Space id for the website")
@@ -287,6 +291,11 @@ def main(argv: list[str] | None = None) -> int:
         )
         sys.stdout.write(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
         sys.stderr.write(f"\n{DISCLAIMER_EN}\n")
+        return 0
+    if args.command == "serve":
+        from mizan.ui.local import run  # noqa: PLC0415
+
+        run(config, args.outputs, args.port, open_browser=not args.no_browser)
         return 0
     if args.command in {"site", "archive", "publish"}:
         return run_hosting(args, parser)
