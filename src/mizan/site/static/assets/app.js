@@ -526,14 +526,14 @@ async function pageLive(ticker) {
         if (msg.stage === "pending" && msg.queue) { startStage(run.current, T("queue", msg.position)); draw(); }
         if (msg.stage === "error") {
           const m = String(msg.message || "");
-          fail(/quota|exceeded|GPU limit/i.test(m) ? T("quota") : /aborted/i.test(m) ? T("gpu_short") : m || T("live_failed"));
+          fail(liveError(m));
           return;
         }
         continue;
       }
       if (msg.type !== "data") continue;
       const event = JSON.parse(msg.data[0]);
-      if (event.type === "error") { fail(event.message || T("live_failed")); return; }
+      if (event.type === "error") { fail(liveError(event.message)); return; }
       if (event.type === "progress") {
         const i = stageOf(event.node);
         if (i < 0) continue;
@@ -560,12 +560,21 @@ async function pageLive(ticker) {
     }
   } catch (err) {
     const m = String((err && err.message) || "");
-    if (/quota|exceeded/i.test(m)) fail(T("quota"));
-    // The live Space is missing, private, asleep or still building: say so plainly, never echo token hints.
-    else if (/aborted|exceeding its requested duration/i.test(m)) fail(T("gpu_short"));
-    else if (/could not be accessed|could not resolve|401|403|404|not found|sleeping|building/i.test(m)) fail(T("live_unreachable"));
-    else fail(`${T("live_failed")} ${m}`);
+    fail(liveError(m));
   }
+}
+
+// Plain, bilingual wording for errors from the live Space; Hugging Face's own text is English
+// and full of links, so it is never shown as is.
+function liveError(raw) {
+  const m = String(raw || "");
+  if (/quota|GPU limit/i.test(m)) {
+    const wait = m.match(/Try again in (\d+):(\d+)/i);
+    return wait ? `${T("quota")} ${T("retry_in", +wait[1], +wait[2])}` : T("quota");
+  }
+  if (/aborted|exceeding its requested duration/i.test(m)) return T("gpu_short");
+  if (/could not be accessed|could not resolve|401|403|404|not found|sleeping|building|proxy token/i.test(m)) return T("live_unreachable");
+  return m ? `${T("live_failed")} ${m.replace(/https?:\S+/g, "").trim()}` : T("live_failed");
 }
 
 // ---------- backtest ----------
