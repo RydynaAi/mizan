@@ -35,6 +35,9 @@ jobs:
           if [ -z "$HF_TOKEN" ] || [ -z "$HF_LIVE_SPACE" ]; then
             echo "::error::Set the HF_TOKEN secret and the HF_LIVE_SPACE variable first."; exit 1
           fi
+      - name: Pin the Space to this commit
+        # also makes the Space rebuild instead of reusing a cached install of an older main
+        run: sed -i "s#mizan@main#mizan@${GITHUB_SHA}#" spaces/live/requirements.txt && cat spaces/live/requirements.txt
       - name: Deploy the Space
         run: |
           args=(--live-space "$HF_LIVE_SPACE")
