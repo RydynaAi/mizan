@@ -43,3 +43,21 @@ jobs:
           args=(--live-space "$HF_LIVE_SPACE")
           if [ -n "$HF_DATASET" ]; then args+=(--dataset "$HF_DATASET"); fi
           uv run --no-sync mizan publish "${args[@]}"
+      - name: Wait until the Space is running
+        run: |
+          uv run --no-sync python - <<'PY'
+          import os, sys, time
+          from huggingface_hub import HfApi
+          api, space = HfApi(), os.environ["HF_LIVE_SPACE"]
+          time.sleep(30)  # let the new commit start a build
+          for _ in range(60):
+              rt = api.get_space_runtime(space)
+              print(f"stage={rt.stage} hardware={rt.hardware}", flush=True)
+              if rt.stage == "RUNNING":
+                  sys.exit(0)
+              if rt.stage in {"BUILD_ERROR", "RUNTIME_ERROR", "CONFIG_ERROR", "NO_APP_FILE"}:
+                  print(f"::error::Space failed: {rt.raw.get('errorMessage', rt.stage)}")
+                  sys.exit(1)
+              time.sleep(20)
+          print("::error::Space did not start within 20 minutes"); sys.exit(1)
+          PY
