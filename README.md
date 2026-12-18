@@ -13,7 +13,7 @@
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 [![LangGraph](https://img.shields.io/badge/orchestration-LangGraph-1C3C3C.svg)](https://github.com/langchain-ai/langgraph)
 [![MCP](https://img.shields.io/badge/tools-MCP-8A2BE2.svg)](https://modelcontextprotocol.io)
-[![Status](https://img.shields.io/badge/status-Phase%204%20of%207-orange.svg)](#roadmap)
+[![Status](https://img.shields.io/badge/status-Phase%205%20of%207-orange.svg)](#roadmap)
 
 </div>
 
@@ -93,12 +93,31 @@ uv run mizan check 2222.SR --date 2024-12-01
 
 `mizan check` runs every deterministic calculation for a ticker on a date and prints the result as JSON: point-in-time prices and statements, ratios, DCF with a sensitivity grid, indicators, and the Shariah screen.
 
-The full agent pipeline arrives in Phase 5:
+Run the full agent pipeline:
 
 ```bash
 ollama pull qwen3:4b
-uv run mizan analyze 2222.SR --date 2024-12-01 --rounds 1 --lang ar
+uv run mizan analyze 2222.SR --date 2024-12-01 --rounds 1 --lang both
 ```
+
+Progress streams to the terminal as each agent finishes, and the report lands in `outputs/2222.SR/2024-12-01/`:
+
+| File | What it is |
+|---|---|
+| `report.json` | The published contract, validated by [`docs/report-schema.json`](docs/report-schema.json) |
+| `report.en.html`, `report.ar.html` | Self-contained pages with price chart, forecast band, debate and numbered sources. Arabic is right-to-left; both follow the system light or dark theme |
+| `report.en.md`, `report.ar.md` | The same report as Markdown with footnote citations |
+
+### More commands
+
+```bash
+uv run mizan basket --date 2024-12-01          # pre-generate the whole basket + archive index
+uv run mizan backtest --mode rules             # 3-year point-in-time backtest, seconds
+uv run mizan backtest --mode llm --every 3 --tickers 2222.SR 1120.SR   # agents, cached replies
+uv sync --extra ui && uv run mizan-ui          # local web app on http://127.0.0.1:7860
+```
+
+The local app streams each agent's progress, shows the bull and bear debate next to the report, and browses the archive. The public website in Phase 6 follows its own design.
 
 ## Python API
 
@@ -149,7 +168,14 @@ See [`docs/platform-and-phase-plan.md`](docs/platform-and-phase-plan.md).
 
 ## Backtesting
 
-The backtest module replays the full pipeline over historical dates with strict point-in-time filtering and compares the ratings' hit rate and returns against buy-and-hold and TASI.
+`mizan backtest` issues a rating for every basket stock at each month-end over three years, then scores it on what happened next:
+
+- **Strict point in time.** Signals see only prices up to that close, statements after their disclosure deadline, and news before the cutoff. Trades enter at the *next* day's close.
+- **Two horizons.** 21 and 63 trading days, dividends reinvested.
+- **Metrics.** Hit rate of positive and negative ratings against TASI, mean excess return by side, rank IC, and the compounded return of holding the positive-rated names versus an equal-weight buy-and-hold basket and TASI.
+- **Two modes.** `rules` is a transparent price-only baseline (trend, 12-1 momentum, RSI) that the agents must beat. `llm` runs the full graph on each date. Every model reply is stored in a replay cache, so reruns are free and reproducible.
+
+Results are written to [`backtest/results/`](backtest/results) as JSON and Markdown.
 
 | Sector | Basket |
 |---|---|
@@ -163,7 +189,7 @@ The backtest module replays the full pipeline over historical dates with strict 
 | Utilities | Saudi Electricity (5110), ACWA Power (2082) |
 | Health Care | Dr. Sulaiman Al Habib (4013) |
 
-Results will be published here in Phase 5.
+A full `llm` run is 12 stocks × 36 months = 432 pipeline runs, which takes days on a CPU laptop. Use `--every 3` and a subset of tickers for a first pass; the replay cache lets you extend it later without repeating work.
 
 ## Roadmap
 
@@ -171,7 +197,7 @@ Results will be published here in Phase 5.
 - [x] **Phase 2:** `mizan-mcp` server exposing all tools to agents and to any MCP client
 - [x] **Phase 3:** Analyst agents, Shariah screener, Kronos forecasting
 - [x] **Phase 4:** Debate, risk manager, director, verifier, LangGraph wiring with checkpoints
-- [ ] **Phase 5:** Bilingual report, `mizan analyze`, backtest results
+- [x] **Phase 5:** Bilingual report, `mizan analyze`, basket archive, local UI, backtest engine
 - [ ] **Phase 6:** Public web platform and live analysis
 - [ ] **Phase 7:** Scheduled refresh, Docker, full documentation
 

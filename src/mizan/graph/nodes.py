@@ -31,6 +31,7 @@ from mizan.agents.schemas import (
     ShariahReport,
     VerificationResult,
 )
+from mizan.agents.translator import Translator
 from mizan.agents.verifier import remove_unsupported, verify
 from mizan.facts import Fact, FactSet
 from mizan.graph.state import MizanState
@@ -60,6 +61,7 @@ LABELS = {
     "report_writer": "Report Writer drafted the report",
     "verifier": "Verifier checked every number and citation",
     "finalize": "Report finalized",
+    "translate": "Arabic edition written and re-verified",
 }
 
 
@@ -251,6 +253,29 @@ class GraphBuilder:
             ),
         }
 
+    def translate(self, state: MizanState) -> dict[str, Any]:
+        bundle = load_bundle(state)
+        facts, sources = bundle.facts.by_id(), {s.id for s in bundle.facts.sources}
+        english = ReportDraft.model_validate(state["final_report"])
+        rating = state["decision"]["rating"]
+        translator = Translator(self.llm)
+        arabic = translator.run(english, rating)
+        result = verify(arabic, facts, sources)
+        if not result.passed:
+            arabic = translator.run(english, rating, result, arabic)
+            result = verify(arabic, facts, sources)
+            if not result.passed:
+                arabic = remove_unsupported(arabic, result)
+        detail = "verified" if result.passed else f"{len(result.issues)} sentence(s) removed"
+        return {
+            "final_report_ar": arabic.model_dump(mode="json"),
+            "verification_ar": result.model_dump(mode="json"),
+            "progress": _event("translate", detail),
+        }
+
+    def route_after_finalize(self, state: MizanState) -> str:
+        return "translate" if state.get("language", "both") in {"ar", "both"} else END
+
     def build(self) -> StateGraph:
         g = StateGraph(MizanState)
         g.add_node("collect", self.collect)
@@ -263,6 +288,7 @@ class GraphBuilder:
         g.add_node("report_writer", self.writer)
         g.add_node("verifier", self.verifier)
         g.add_node("finalize", self.finalize)
+        g.add_node("translate", self.translate)
 
         g.add_edge(START, "collect")
         if self.parallel:
@@ -281,5 +307,6 @@ class GraphBuilder:
         g.add_conditional_edges(
             "verifier", self.route_after_verifier, ["report_writer", "finalize"]
         )
-        g.add_edge("finalize", END)
+        g.add_conditional_edges("finalize", self.route_after_finalize, ["translate", END])
+        g.add_edge("translate", END)
         return g

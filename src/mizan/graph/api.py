@@ -71,12 +71,15 @@ class MizanGraph:
     def thread_id(ticker: str, as_of: date) -> str:
         return f"{ticker}:{as_of.isoformat()}:{uuid.uuid4().hex[:8]}"
 
-    def _inputs(self, ticker: str, as_of: date | str, rounds: int | None) -> dict[str, Any]:
+    def _inputs(
+        self, ticker: str, as_of: date | str, rounds: int | None, language: str | None
+    ) -> dict[str, Any]:
         day = as_of if isinstance(as_of, date) else date.fromisoformat(as_of)
         return {
             "ticker": ticker,
             "as_of": day.isoformat(),
             "rounds": rounds or self.config.debate.rounds,
+            "language": language or self.config.language,
         }
 
     def stream(
@@ -85,10 +88,14 @@ class MizanGraph:
         as_of: date | str,
         *,
         rounds: int | None = None,
+        language: str | None = None,
         thread_id: str | None = None,
     ) -> Iterator[ProgressEvent | ResearchResult]:
-        """Yield a progress event after every node, then the final result."""
-        inputs = self._inputs(ticker, as_of, rounds)
+        """Yield a progress event after every node, then the final result.
+
+        `language` is "en", "ar" or "both"; "ar" and "both" add a verified Arabic edition.
+        """
+        inputs = self._inputs(ticker, as_of, rounds, language)
         tid = thread_id or self.thread_id(ticker, date.fromisoformat(inputs["as_of"]))
         yield from self._drive(inputs, tid)
 
@@ -98,11 +105,13 @@ class MizanGraph:
         as_of: date | str,
         *,
         rounds: int | None = None,
+        language: str | None = None,
         thread_id: str | None = None,
     ) -> ResearchResult:
         """Run the pipeline and return the verified result."""
         result = None
-        for item in self.stream(ticker, as_of, rounds=rounds, thread_id=thread_id):
+        stream = self.stream(ticker, as_of, rounds=rounds, language=language, thread_id=thread_id)
+        for item in stream:
             if isinstance(item, ResearchResult):
                 result = item
         assert result is not None
@@ -129,9 +138,9 @@ class MizanGraph:
             for payload in update.values():
                 for event in (payload or {}).get("progress", []):
                     yield ProgressEvent.model_validate(event)
-        state = self.graph.get_state(cfg).values
-        if state.get("final_report"):
-            yield self._result(state)
+        snapshot = self.graph.get_state(cfg)
+        if snapshot.values.get("final_report") and not snapshot.next:
+            yield self._result(snapshot.values)
 
     def _result(self, state: dict[str, Any]) -> ResearchResult:
         bundle = load_bundle(state)
@@ -163,6 +172,18 @@ class MizanGraph:
             debate=load_turns(state),
             risk=RiskReport.model_validate(state["risk"]),
             report=ReportDraft.model_validate(state["final_report"]),
+            report_ar=(
+                ReportDraft.model_validate(state["final_report_ar"])
+                if state.get("final_report_ar")
+                else None
+            ),
+            verification_ar=(
+                VerificationResult.model_validate(state["verification_ar"])
+                if state.get("verification_ar")
+                else None
+            ),
+            prices=bundle.prices,
+            forecast=bundle.forecast.forecast if bundle.forecast else None,
             verification=verification,
             verification_attempts=state["attempts"],
             facts=bundle.facts,

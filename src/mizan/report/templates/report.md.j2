@@ -1,0 +1,50 @@
+# {{ body.title }}
+
+**{{ ui.rating }}:** {{ rating }} · **{{ ui.confidence }}:** {{ r.confidence }}/100 · **{{ ui.risk }}:** {{ risk }} · **{{ ui.as_of }}:** {{ r.as_of }}
+{% if shariah_status %}**{{ ui.shariah }}:** {{ shariah_status }}{% endif %}
+
+
+## {{ ui.summary }}
+
+{{ cite(body.executive_summary) }}
+
+{% for section in body.sections %}
+## {{ section.heading }}
+
+{% for p in section.paragraphs %}
+{{ cite(p) }}
+
+{% endfor %}
+{% endfor %}
+{% if r.news %}
+## {{ ui.news }}
+
+{% for g in r.news %}
+- {{ g.published_at[:10] }} · {{ ui[g.sentiment] }} · {{ g.gist }} ([{{ g.publisher or ui.source }}]({{ g.url }}))
+{% endfor %}
+
+{% endif %}
+## {{ ui.debate }}
+
+{% for t in r.debate %}
+### {{ ui.bull if t.side == "bull" else ui.bear }} · {{ ui.round }} {{ t.round }}
+
+{{ cite(t.thesis) }}
+
+{% for a in t.arguments %}
+- {{ cite(a.text) }}
+{% endfor %}
+{% for a in t.rebuttals %}
+- {{ cite(a.text) }}
+{% endfor %}
+
+{% endfor %}
+{% if not body.verified %}
+> **{{ ui.warnings }}:** {{ r.verification[lang].issues | length }} unsupported sentence(s) were removed.
+
+{% endif %}
+---
+
+*{{ ui.generated }}: {{ r.generated_at.strftime("%Y-%m-%d %H:%M UTC") }} · {{ ui.model }}: {{ r.llm }}{% if r.forecast_model %} · {{ r.forecast_model }}{% endif %}*
+
+**{{ ui.disclaimer }}:** {{ disclaimer }}

@@ -1,3 +1,4 @@
+import json
 import re
 from datetime import date
 
@@ -79,9 +80,22 @@ class ScriptedLLM:
                 "rationale": "Balanced [F:fund.roe].",
                 "key_reasons": [claim, claim],
             }
+        if title == "ReportDraft" and "Arabic financial editor" in messages[0].content:
+            self.counts["translate"] = self.counts.get("translate", 0) + 1
+            english = json.loads(
+                messages[-1]
+                .content.split("English report:\n", 1)[1]
+                .split("\n\nYour previous", 1)[0]
+            )
+            english["title"] = "تقرير " + english["title"]
+            english["executive_summary"] = english["executive_summary"].replace(
+                "ROE stands at", "العائد على حقوق الملكية"
+            )
+            return english
         if title == "ReportDraft":
+            self.counts["writer"] = self.counts.get("writer", 0) + 1
             roe = pct(values.get("fund.roe", "0"))
-            bad = self.counts[title] <= self.bad_drafts
+            bad = self.counts["writer"] <= self.bad_drafts
             figure = "99.9%" if bad else roe
             return {
                 "title": "Test Co (2222.SR): Positive",
@@ -137,7 +151,12 @@ def test_full_run_with_debate_rounds_and_verifier_retry(toolkit):
     assert nodes.count("bull") == 2
     assert nodes.count("bear") == 2
     assert nodes.count("report_writer") == 2
-    assert nodes[-1] == "finalize"
+    assert nodes[-2:] == ["finalize", "translate"]
+    assert result.report_ar is not None
+    assert result.report_ar.title.startswith("تقرير")
+    assert result.verification_ar.passed
+    assert result.prices is not None
+    assert result.forecast is not None
     assert [t.side for t in result.debate] == ["bull", "bear", "bull", "bear"]
     assert result.rating == "Positive"
     assert result.verification.passed
@@ -176,6 +195,13 @@ def test_resume_after_crash_skips_completed_nodes(toolkit, tmp_path):
     result = fresh.resume(tid)
     assert result.rating == "Positive"
     assert script.counts["AnalystDraft"] == analyst_calls
+
+
+def test_english_only_skips_translation(toolkit):
+    script = ScriptedLLM(bad_drafts=0)
+    result = make_graph(toolkit, script).run("2222.SR", AS_OF, language="en")
+    assert result.report_ar is None
+    assert "translate" not in script.counts
 
 
 def test_resume_unknown_thread_fails(toolkit):

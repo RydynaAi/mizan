@@ -9,15 +9,17 @@ from mizan.agents.base import CITATION, cited_ids
 from mizan.agents.schemas import ReportDraft, VerificationIssue, VerificationResult
 from mizan.facts import Fact
 
-SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"'(\[])")
+SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"'(\[])|(?<=[.!?\u061f])\s+(?=[\u0600-\u06ff])")
 NUMBER = re.compile(
     r"(?<![\w.\-])([-+\u2212]?)(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(?![\d,.]*\d)"
-    r"(?:\s?(%|x|bn|billion|mn|million|k)\b|\s?(%))?"
-    r"(?!\s?-?(?:day|week|month|year|quarter|session)s?\b)",
+    r"(?:\s?(%|x|bn|billion|mn|million|k)\b|\s?(%|\u066a))?"
+    r"(?!\s?-?(?:day|week|month|year|quarter|session)s?\b"
+    r"|\s?(?:يوم|أيام|أسبوع|أسابيع|شهر|أشهر|شهور|سنة|سنوات|ربع|جلسة|جلسات))",
     re.IGNORECASE,
 )
 TICKER = re.compile(r"\b\d{4}\.SR\b")
 SCALE = {"bn": 1e9, "billion": 1e9, "mn": 1e6, "million": 1e6, "k": 1e3}
+ARABIC_SCALE = re.compile(r"(\d)\s?(مليار|مليون)")
 
 
 def sentences(text: str) -> list[str]:
@@ -27,9 +29,12 @@ def sentences(text: str) -> list[str]:
 def numbers_in(text: str) -> Iterator[tuple[float, int, str]]:
     """Yield (value, decimals shown, suffix) for each number written in prose."""
     clean = TICKER.sub("", CITATION.sub("", text))
+    clean = ARABIC_SCALE.sub(
+        lambda m: m.group(1) + (" bn" if m.group(2) == "مليار" else " mn"), clean
+    )
     for m in NUMBER.finditer(clean):
         sign, whole, frac, suffix, pct = m.groups()
-        suffix = (suffix or pct or "").lower()
+        suffix = (suffix or pct or "").lower().replace("\u066a", "%")
         value = float(whole.replace(",", "") + (frac or ""))
         if not suffix and not frac and 1990 <= value <= 2100:
             continue

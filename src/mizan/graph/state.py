@@ -25,4 +25,7 @@ class MizanState(TypedDict, total=False):
     verification: dict[str, Any]
     attempts: int
     final_report: dict[str, Any]
+    language: str
+    final_report_ar: dict[str, Any]
+    verification_ar: dict[str, Any]
     progress: Annotated[list[dict[str, Any]], operator.add]

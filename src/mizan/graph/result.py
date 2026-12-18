@@ -19,6 +19,8 @@ from mizan.agents.schemas import (
     VerificationResult,
 )
 from mizan.facts import FactSet
+from mizan.forecasting.base import Forecast
+from mizan.mcp_server.schemas import PriceHistoryOutput
 
 
 class ProgressEvent(BaseModel):
@@ -42,7 +44,11 @@ class ResearchResult(BaseModel):
     debate: list[DebateTurn]
     risk: RiskReport
     report: ReportDraft
+    report_ar: ReportDraft | None = None
     verification: VerificationResult
+    verification_ar: VerificationResult | None = None
+    prices: PriceHistoryOutput | None = None
+    forecast: Forecast | None = None
     verification_attempts: int
     facts: FactSet
     warnings: list[str] = Field(default_factory=list)

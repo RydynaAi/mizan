@@ -1,11 +1,11 @@
-"""Command-line interface. `analyze` arrives in Phase 5; `check` verifies data and calculations."""
+"""Command-line interface: check, analysts, analyze, basket and backtest."""
 
 from __future__ import annotations
 
 import argparse
 import json
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from mizan import DISCLAIMER_EN, __version__
@@ -114,6 +114,78 @@ def run_analysts(ticker: str, as_of: date, config: MizanConfig) -> dict:
     }
 
 
+def run_analyze(
+    ticker: str, as_of: date, config: MizanConfig, rounds: int | None, lang: str, out_dir: Path
+) -> dict:
+    """Full pipeline with live progress on stderr; writes JSON, Markdown and HTML."""
+    from mizan.graph import MizanGraph, ResearchResult  # noqa: PLC0415
+    from mizan.report import build_published, write_outputs  # noqa: PLC0415
+
+    graph = MizanGraph(config)
+    result = None
+    for item in graph.stream(ticker, as_of, rounds=rounds, language=lang):
+        if isinstance(item, ResearchResult):
+            result = item
+        else:
+            detail = f" ({item.detail})" if item.detail else ""
+            sys.stderr.write(f"  ✓ {item.label}{detail}\n")
+    if result is None:
+        raise RuntimeError("The pipeline finished without a report")
+    published = build_published(result, config.data.news_display)
+    files = write_outputs(published, out_dir)
+    return {
+        "ticker": ticker,
+        "as_of": as_of.isoformat(),
+        "rating": result.rating,
+        "confidence": result.confidence,
+        "files": [str(f) for f in files],
+        "warnings": result.warnings,
+    }
+
+
+def run_basket(as_of: date, config: MizanConfig, out_dir: Path, tickers: list[str] | None) -> dict:
+    """Pre-generate reports for the basket and update the archive index."""
+    from mizan.batch import generate_basket  # noqa: PLC0415
+
+    return generate_basket(config, as_of, out_dir, tickers=tickers)
+
+
+def run_backtest_cli(args: argparse.Namespace, config: MizanConfig) -> dict:
+    """Run the point-in-time backtest in rules or llm mode."""
+    from mizan.backtest import BacktestSettings, LLMSignal, RulesSignal, run_backtest  # noqa: PLC0415
+
+    end = args.end
+    start = args.start or date(end.year - args.years, end.month, min(end.day, 28))
+    tickers = args.tickers or [s.ticker for s in load_basket().stocks]
+    settings = BacktestSettings(
+        start=start,
+        end=end,
+        horizons=args.horizons,
+        tickers=tickers,
+        benchmark=config.data.benchmark_ticker,
+        mode=args.mode,
+        every_months=args.every,
+    )
+    md = build_market_data(config)
+    if args.mode == "rules":
+        signal = RulesSignal()
+    else:
+        from mizan.graph import MizanGraph  # noqa: PLC0415
+        from mizan.llm import create_provider  # noqa: PLC0415
+        from mizan.llm.cache import CachingProvider  # noqa: PLC0415
+
+        cache = Path(config.data.cache_dir) / "llm-replay.sqlite"
+        graph = MizanGraph(config, llm=CachingProvider(create_provider(config), cache))
+        signal = LLMSignal(lambda t, d: graph.run(t, d, language="en"))
+    report = run_backtest(md, settings, signal)
+    files = report.save(args.out)
+    return {
+        "files": [str(f) for f in files],
+        "metrics": [m.model_dump() for m in report.metrics],
+        "errors": report.errors,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="mizan", description="Mizan research system")
     parser.add_argument("--version", action="version", version=f"mizan {__version__}")
@@ -123,6 +195,25 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("ticker", help="Tadawul ticker, for example 2222.SR")
     check.add_argument("--date", type=date.fromisoformat, default=date.today())
     check.add_argument("--out", type=Path, default=None, help="Write JSON here")
+    analyze = sub.add_parser("analyze", help="Run the full research pipeline and write reports")
+    analyze.add_argument("ticker")
+    analyze.add_argument("--date", type=date.fromisoformat, default=date.today())
+    analyze.add_argument("--rounds", type=int, default=None, help="Bull vs. bear rounds")
+    analyze.add_argument("--lang", choices=["ar", "en", "both"], default=None)
+    analyze.add_argument("--out", type=Path, default=Path("outputs"), help="Output folder")
+    basket = sub.add_parser("basket", help="Pre-generate reports for the basket (archive)")
+    basket.add_argument("--date", type=date.fromisoformat, default=date.today())
+    basket.add_argument("--out", type=Path, default=Path("outputs"))
+    basket.add_argument("--tickers", nargs="*", default=None, help="Subset of the basket")
+    bt = sub.add_parser("backtest", help="Point-in-time backtest of ratings vs. TASI")
+    bt.add_argument("--mode", choices=["rules", "llm"], default="rules")
+    bt.add_argument("--end", type=date.fromisoformat, default=date.today() - timedelta(days=100))
+    bt.add_argument("--start", type=date.fromisoformat, default=None)
+    bt.add_argument("--years", type=int, default=3, help="Used when --start is not given")
+    bt.add_argument("--horizons", type=int, nargs="+", default=[21, 63])
+    bt.add_argument("--every", type=int, default=1, help="Use every Nth month-end")
+    bt.add_argument("--tickers", nargs="*", default=None)
+    bt.add_argument("--out", type=Path, default=Path("backtest/results"))
     agents = sub.add_parser("analysts", help="Run the data collector and the five analysts")
     agents.add_argument("ticker")
     agents.add_argument("--date", type=date.fromisoformat, default=date.today())
@@ -130,6 +221,22 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     config = load_config(args.config)
+    if args.command == "analyze":
+        sys.stderr.write(f"Mizan · {args.ticker} · {args.date}\n")
+        summary = run_analyze(
+            args.ticker, args.date, config, args.rounds, args.lang or config.language, args.out
+        )
+        sys.stdout.write(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
+        sys.stderr.write(f"\n{DISCLAIMER_EN}\n")
+        return 0
+    if args.command in {"basket", "backtest"}:
+        if args.command == "basket":
+            summary = run_basket(args.date, config, args.out, args.tickers)
+        else:
+            summary = run_backtest_cli(args, config)
+        sys.stdout.write(json.dumps(summary, ensure_ascii=False, indent=2, default=str) + "\n")
+        sys.stderr.write(f"\n{DISCLAIMER_EN}\n")
+        return 0
     if args.command in {"check", "analysts"}:
         runner = run_check if args.command == "check" else run_analysts
         result = runner(args.ticker, args.date, config)
