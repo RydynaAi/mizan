@@ -297,7 +297,8 @@ def main(argv: list[str] | None = None) -> int:
             summary = run_backtest_cli(args, config)
         sys.stdout.write(json.dumps(summary, ensure_ascii=False, indent=2, default=str) + "\n")
         sys.stderr.write(f"\n{DISCLAIMER_EN}\n")
-        return 0
+        # a basket where every stock failed is a failed run (shows red in Actions)
+        return 1 if args.command == "basket" and summary["failed"] and not summary["done"] else 0
     if args.command in {"check", "analysts"}:
         runner = run_check if args.command == "check" else run_analysts
         result = runner(args.ticker, args.date, config)

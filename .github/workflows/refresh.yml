@@ -30,6 +30,7 @@ env:
   MIZAN_LLM__PROVIDER: ollama
   MIZAN_FORECAST__DEVICE: cpu
   MIZAN_LLM__OLLAMA_NUM_CTX: "16384"  # room for the long report prompt plus a 4096-token answer
+  MIZAN_LLM__TIMEOUT_S: "1800"       # CPU runners can take over 10 min for the full report
   OLLAMA_MODEL: qwen3:1.7b
 
 jobs:

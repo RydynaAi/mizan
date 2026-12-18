@@ -24,7 +24,7 @@ class LLMSettings(BaseModel):
     provider: ProviderName = "ollama"
     model: str | None = None
     temperature: float = 0.2
-    max_tokens: int = 1200
+    max_tokens: int = 2048  # debate turns ran past 1200 and were cut off
     timeout_s: float = 600.0
     think: bool = False
     structured_retries: int = 2
