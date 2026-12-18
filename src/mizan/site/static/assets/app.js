@@ -480,6 +480,7 @@ async function pageLive(ticker) {
   app.innerHTML = `${banner}
     <h1>${esc(T("live_title", name))}</h1>
     <p class="lead" id="sub">${esc(T("live_sub"))}</p>
+    ${CFG.live_space.startsWith("/") ? "" : `<p class="muted">${esc(T("live_limit"))} <a href="https://github.com/RydynaAi/mizan#run-it-on-your-computer" target="_blank" rel="noopener">${esc(T("run_local"))}</a></p>`}
     <div class="bar"><i id="bar" style="width:2%"></i></div>
     <div class="steps" id="steps"></div>
     <div class="card writing" id="writing" hidden><div class="who" id="who"></div><p class="caret" id="wtext"></p></div>`;

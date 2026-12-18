@@ -21,6 +21,12 @@
 
 Give Mizan a Tadawul ticker and a date. A team of specialized AI agents collects the data, analyzes fundamentals, technicals, news and a foundation-model price forecast, screens the stock for Shariah compliance, argues the bull and bear cases against each other, stress-tests the downside, and delivers a cited, bilingual research report. Every number comes from deterministic Python, never from the language model. Every claim traces back to a data point or a source. Nothing ever sees the future.
 
+<p align="center">
+  <a href="https://huggingface.co/spaces/rudynaAI/mizan"><b>Open the live website</b></a> ·
+  <a href="#run-it-on-your-computer">Run it on your computer</a> ·
+  <a href="#how-it-works">How it works</a>
+</p>
+
 > Mizan is a research and educational tool. It is **not investment advice** and is **not licensed by the Capital Market Authority**. [Read the full disclaimer.](#disclaimer)
 
 ## Why Mizan
@@ -81,6 +87,26 @@ flowchart TD
 
 **Rating scale:** Strong Positive · Positive · Neutral · Negative · Strong Negative, each with a 0 to 100 confidence score.
 
+## Run it on your computer
+
+The public website shows the pre-generated reports. For **unlimited live analysis of any Tadawul ticker**, run Mizan on your own machine. It opens the same website in your browser, with the agents running on your own CPU through Ollama. No account, no API key, no cost.
+
+**Windows 10/11:** download the repository ([ZIP](https://github.com/RydynaAi/mizan/archive/refs/heads/main.zip) or `git clone`), then double-click **`Start-Mizan.bat`**. The first run installs [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com) with their official installers if they are missing, downloads the `qwen3:4b` model (about 2.5 GB) and Mizan's packages, then opens `http://127.0.0.1:7860`. Later runs start in seconds.
+
+**macOS / Linux:**
+
+```bash
+git clone https://github.com/RydynaAi/mizan && cd mizan
+ollama pull qwen3:4b
+uv sync --extra ui --extra ml
+uv run mizan serve            # opens http://127.0.0.1:7860
+```
+
+<!-- Placeholder: replace with a GIF of a real local run (docs/media/live-local.gif). -->
+![Live analysis](docs/design/Live.png)
+
+Type a ticker, press **Analyse now**, and watch each agent finish; the bull and bear debate is written in front of you. A full report takes several minutes on a laptop CPU (8 GB RAM is enough for `qwen3:4b`; use `Start-Mizan.bat -Model qwen3:1.7b` for a faster, lighter run). Every live report is saved to your local archive and appears in the website straight away. The server listens on `127.0.0.1` only.
+
 ## Quickstart
 
 Requires [uv](https://docs.astral.sh/uv/) and, for the agent pipeline, [Ollama](https://ollama.com).
@@ -114,10 +140,11 @@ Progress streams to the terminal as each agent finishes, and the report lands in
 uv run mizan basket --date 2024-12-01          # pre-generate the whole basket + archive index
 uv run mizan backtest --mode rules             # 3-year point-in-time backtest, seconds
 uv run mizan backtest --mode llm --every 3 --tickers 2222.SR 1120.SR   # agents, cached replies
-uv sync --extra ui && uv run mizan-ui          # local web app on http://127.0.0.1:7860
+uv sync --extra ui --extra ml && uv run mizan serve   # the website + live analysis, locally
+uv sync --extra ui && uv run mizan-ui          # minimal Gradio app (debugging)
 ```
 
-The local app streams each agent's progress, shows the bull and bear debate next to the report, and browses the archive. The public website is described under [Platform](#platform).
+The public website is described under [Platform](#platform).
 
 ## Python API
 
@@ -163,7 +190,7 @@ Mizan is tuned for an 8 GB laptop: one model in memory at a time, thinking mode 
 Mizan ships a free public website that runs entirely on free Hugging Face hosting:
 
 - **Instant reports.** The basket's reports are pre-generated and load as static JSON, with no server to run.
-- **Live analysis.** Search any Tadawul ticker and watch each agent finish in real time, served by a ZeroGPU Space through `@gradio/client`. New reports are saved to the archive.
+- **Live analysis.** Search any Tadawul ticker and watch each agent finish in real time, served by a ZeroGPU Space through `@gradio/client`. Hugging Face's free GPU time is short (about 2 minutes a day per visitor, 5 when signed in), so on the public site this is a preview; for unlimited live analysis, [run Mizan on your computer](#run-it-on-your-computer).
 - **Arabic and English.** One switch flips the language and the whole layout to right-to-left. Light and dark themes, and the same design from phone to desktop.
 - **Every page.** Home with search, live progress with the debate as it is written, the report with price and forecast chart, key numbers, both sides and numbered sources, the archive, the backtest, and the disclaimer.
 
