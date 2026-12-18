@@ -13,7 +13,7 @@
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 [![LangGraph](https://img.shields.io/badge/orchestration-LangGraph-1C3C3C.svg)](https://github.com/langchain-ai/langgraph)
 [![MCP](https://img.shields.io/badge/tools-MCP-8A2BE2.svg)](https://modelcontextprotocol.io)
-[![Status](https://img.shields.io/badge/status-Phase%203%20of%207-orange.svg)](#roadmap)
+[![Status](https://img.shields.io/badge/status-Phase%204%20of%207-orange.svg)](#roadmap)
 
 </div>
 
@@ -100,6 +100,23 @@ ollama pull qwen3:4b
 uv run mizan analyze 2222.SR --date 2024-12-01 --rounds 1 --lang ar
 ```
 
+## Python API
+
+```python
+from mizan.config import load_config
+from mizan.graph import MizanGraph
+
+graph = MizanGraph(load_config())
+result = graph.run("2222.SR", "2024-12-01")
+print(result.rating, result.confidence)
+print(result.report.executive_summary)
+
+for event in graph.stream("1120.SR", "2024-12-01"):   # live progress for UIs
+    print(event)
+```
+
+Runs are checkpointed, so a crashed run continues from its last completed step with `graph.resume(thread_id)` when `MIZAN_DEBATE__CHECKPOINT_PATH` is set.
+
 ## Configuration
 
 All settings have sensible defaults. Override them in `.env` (see [`.env.example`](.env.example)), in a YAML file passed with `--config`, or in code.
@@ -110,6 +127,8 @@ All settings have sensible defaults. Override them in `.env` (see [`.env.example
 | `MIZAN_LLM__PROVIDER` | `ollama` | `ollama`, `openai_compatible`, `transformers` or `fake` |
 | `MIZAN_LLM__OPENAI_BASE_URL` | unset | Any OpenAI-compatible endpoint, optional |
 | `MIZAN_DEBATE__ROUNDS` | `1` | Bull vs. bear debate rounds |
+| `MIZAN_DEBATE__PARALLEL_ANALYSTS` | `false` | Run the five analysts in parallel (needs more memory) |
+| `MIZAN_DEBATE__CHECKPOINT_PATH` | unset | SQLite file for resumable runs |
 | `MIZAN_SHARIAH__DENOMINATOR` | `market_cap` | `market_cap` (AAOIFI) or `total_assets` |
 | `MIZAN_DATA__INTERIM_REPORT_LAG_DAYS` | `30` | Days after quarter end before a statement counts as public |
 | `MIZAN_DATA__ANNUAL_REPORT_LAG_DAYS` | `90` | Days after year end before annual results count as public |
@@ -151,7 +170,7 @@ Results will be published here in Phase 5.
 - [x] **Phase 1:** Foundations: config, pluggable LLM layer, cached point-in-time data layer, deterministic finance module, CI
 - [x] **Phase 2:** `mizan-mcp` server exposing all tools to agents and to any MCP client
 - [x] **Phase 3:** Analyst agents, Shariah screener, Kronos forecasting
-- [ ] **Phase 4:** Debate, risk manager, director, verifier, LangGraph wiring with checkpoints
+- [x] **Phase 4:** Debate, risk manager, director, verifier, LangGraph wiring with checkpoints
 - [ ] **Phase 5:** Bilingual report, `mizan analyze`, backtest results
 - [ ] **Phase 6:** Public web platform and live analysis
 - [ ] **Phase 7:** Scheduled refresh, Docker, full documentation

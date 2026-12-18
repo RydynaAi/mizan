@@ -74,3 +74,83 @@ class ShariahReport(ShariahDraft):
     proxies: list[str] = Field(default_factory=list)
     disclaimer: str
     warnings: list[str] = Field(default_factory=list)
+
+
+Rating = Literal["Strong Positive", "Positive", "Neutral", "Negative", "Strong Negative"]
+RATING_SCORE: dict[str, int] = {
+    "Strong Positive": 2,
+    "Positive": 1,
+    "Neutral": 0,
+    "Negative": -1,
+    "Strong Negative": -2,
+}
+
+
+class DebateDraft(BaseModel):
+    thesis: str = Field(description="The case in two or three sentences, citing facts")
+    arguments: list[Claim] = Field(min_length=2, max_length=5)
+    rebuttals: list[Claim] = Field(
+        default_factory=list,
+        max_length=3,
+        description="Direct answers to the other side's last turn",
+    )
+
+
+class DebateTurn(DebateDraft):
+    side: Literal["bull", "bear"]
+    round: int
+    warnings: list[str] = Field(default_factory=list)
+
+
+class RiskDraft(BaseModel):
+    summary: str
+    scenarios: list[Claim] = Field(
+        min_length=1, max_length=4, description="Plausible downside scenarios"
+    )
+    challenges_to_bull: list[Claim] = Field(default_factory=list, max_length=3)
+    challenges_to_bear: list[Claim] = Field(default_factory=list, max_length=3)
+    risk_level: Literal["low", "moderate", "elevated", "high"]
+
+
+class RiskReport(RiskDraft):
+    agent: str = "risk_manager"
+    warnings: list[str] = Field(default_factory=list)
+
+
+class DecisionDraft(BaseModel):
+    rating: Rating
+    confidence: int = Field(ge=0, le=100)
+    rationale: str = Field(description="Why this rating, citing facts")
+    key_reasons: list[Claim] = Field(min_length=2, max_length=5)
+    what_would_change_view: list[Claim] = Field(default_factory=list, max_length=3)
+
+
+class Decision(DecisionDraft):
+    agent: str = "research_director"
+    warnings: list[str] = Field(default_factory=list)
+
+
+class ReportSection(BaseModel):
+    heading: str
+    paragraphs: list[str] = Field(
+        min_length=1, max_length=4, description="Prose with inline [F:...] and [S:...] citations"
+    )
+
+
+class ReportDraft(BaseModel):
+    title: str
+    executive_summary: str
+    sections: list[ReportSection] = Field(min_length=3, max_length=9)
+
+
+class VerificationIssue(BaseModel):
+    location: str
+    sentence: str
+    problem: str
+
+
+class VerificationResult(BaseModel):
+    passed: bool
+    checked_sentences: int
+    checked_numbers: int
+    issues: list[VerificationIssue] = Field(default_factory=list)

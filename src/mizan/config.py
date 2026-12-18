@@ -92,6 +92,8 @@ class SentimentSettings(BaseModel):
 class DebateSettings(BaseModel):
     rounds: int = Field(default=1, ge=1, le=5)
     verifier_max_retries: int = Field(default=2, ge=0, le=5)
+    parallel_analysts: bool = False
+    checkpoint_path: Path | None = None
 
 
 class ObservabilitySettings(BaseModel):

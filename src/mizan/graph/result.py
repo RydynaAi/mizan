@@ -1,0 +1,54 @@
+"""Final output of a research run and progress events for live interfaces."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+
+from pydantic import BaseModel, Field
+
+from mizan import DISCLAIMER_AR, DISCLAIMER_EN
+from mizan.agents.schemas import (
+    AnalystReport,
+    DebateTurn,
+    Decision,
+    NewsReport,
+    Rating,
+    ReportDraft,
+    RiskReport,
+    ShariahReport,
+    VerificationResult,
+)
+from mizan.facts import FactSet
+
+
+class ProgressEvent(BaseModel):
+    node: str
+    label: str
+    status: str = "done"
+    detail: str | None = None
+
+
+class ResearchResult(BaseModel):
+    ticker: str
+    as_of: date
+    company: str | None = None
+    sector: str | None = None
+    rating: Rating
+    confidence: int
+    decision: Decision
+    analysts: dict[str, AnalystReport]
+    news: NewsReport | None = None
+    shariah: ShariahReport | None = None
+    debate: list[DebateTurn]
+    risk: RiskReport
+    report: ReportDraft
+    verification: VerificationResult
+    verification_attempts: int
+    facts: FactSet
+    warnings: list[str] = Field(default_factory=list)
+    errors: dict[str, str] = Field(default_factory=dict)
+    llm: str
+    forecast_model: str | None = None
+    generated_at: datetime
+    disclaimer_en: str = DISCLAIMER_EN
+    disclaimer_ar: str = DISCLAIMER_AR

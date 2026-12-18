@@ -8,7 +8,7 @@ from typing import Any
 
 from mizan.llm.base import ChatMessage, LLMProvider
 
-Responder = Callable[[list[ChatMessage], dict[str, Any] | None], str]
+Responder = Callable[[list[ChatMessage], dict[str, Any] | None], Any]
 
 
 class FakeProvider(LLMProvider):
@@ -32,7 +32,8 @@ class FakeProvider(LLMProvider):
     def _chat(self, messages: list[ChatMessage], json_schema: dict[str, Any] | None) -> str:
         self.calls.append((messages, json_schema))
         if self.responder is not None:
-            return self.responder(messages, json_schema)
+            out = self.responder(messages, json_schema)
+            return out if isinstance(out, str) else json.dumps(out)
         key = (json_schema or {}).get("title", "__text__")
         reply = self.replies.get(key, self.default)
         if isinstance(reply, list):
