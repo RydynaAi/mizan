@@ -40,10 +40,16 @@ MODEL = TransformersProvider(
 )
 
 
-@spaces.GPU(duration=60)
-def generate(messages: str, schema: str) -> str:
+def gpu_seconds(messages: str, schema: str, max_tokens: int) -> int:
+    """GPU time to reserve: long report calls get more, short analyst calls less."""
+    return min(120, 30 + max_tokens // 50)
+
+
+@spaces.GPU(duration=gpu_seconds)
+def generate(messages: str, schema: str, max_tokens: int) -> str:
     """One model call on the GPU. Inputs are JSON so they cross the process boundary cleanly."""
     msgs = [ChatMessage.model_validate(m) for m in json.loads(messages)]
+    MODEL.max_tokens = max_tokens  # the caller's budget, e.g. 4096 for the full report
     return MODEL._chat(msgs, json.loads(schema) if schema else None)
 
 
@@ -54,7 +60,7 @@ class ZeroGPUProvider(LLMProvider):
 
     def _chat(self, messages: list[ChatMessage], json_schema: dict | None) -> str:
         payload = json.dumps([m.model_dump() for m in messages], ensure_ascii=False)
-        return generate(payload, json.dumps(json_schema) if json_schema else "")
+        return generate(payload, json.dumps(json_schema) if json_schema else "", self.max_tokens)
 
 
 llm = ZeroGPUProvider(

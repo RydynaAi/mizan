@@ -41,6 +41,7 @@ ml = [
     "torch>=2.4",
     "tqdm>=4.66",
     "transformers>=4.45",
+    "xgrammar>=0.2",  # schema-constrained JSON for the in-process model (Apache-2.0)
 ]
 ui = ["gradio>=6.0", "huggingface-hub>=0.33"]
 tracing = ["langfuse>=5.0"]

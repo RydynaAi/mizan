@@ -1,4 +1,9 @@
-"""In-process Hugging Face transformers provider, used on ZeroGPU Spaces."""
+"""In-process Hugging Face transformers provider, used on ZeroGPU Spaces.
+
+When `xgrammar` is installed (it is in the `ml` extra), JSON replies are constrained to the
+requested schema token by token, like Ollama's `format`. Small models then cannot return
+the wrong shape; without it the schema is only described in the prompt.
+"""
 
 from __future__ import annotations
 
@@ -29,6 +34,21 @@ class TransformersProvider(LLMProvider):
         self._model = AutoModelForCausalLM.from_pretrained(model, torch_dtype="auto").to(
             self.device
         )
+        self._compiler = _grammar_compiler(self._tokenizer, self._model.config.vocab_size)
+        self._grammars: dict[str, Any] = {}
+
+    def _constraint(self, json_schema: dict[str, Any] | None) -> list[Any]:
+        """A fresh logits processor that only allows JSON valid for the schema."""
+        if json_schema is None or self._compiler is None:
+            return []
+        import xgrammar as xgr  # noqa: PLC0415
+
+        key = json.dumps(json_schema)  # keep property order: the model writes fields in order
+        if key not in self._grammars:
+            self._grammars[key] = self._compiler.compile_json_schema(
+                key, any_whitespace=False, strict_mode=True
+            )
+        return [xgr.contrib.hf.LogitsProcessor(self._grammars[key])]
 
     def _chat(self, messages: list[ChatMessage], json_schema: dict[str, Any] | None) -> str:
         chat = [m.model_dump() for m in messages]
@@ -51,6 +71,16 @@ class TransformersProvider(LLMProvider):
                 max_new_tokens=self.max_tokens,
                 do_sample=self.temperature > 0,
                 temperature=max(self.temperature, 1e-5),
+                logits_processor=self._constraint(json_schema) or None,
             )
         new_tokens = output[0][inputs["input_ids"].shape[1] :]
         return str(self._tokenizer.decode(new_tokens, skip_special_tokens=True))
+
+
+def _grammar_compiler(tokenizer: Any, vocab_size: int) -> Any:
+    try:
+        import xgrammar as xgr  # noqa: PLC0415
+    except ImportError:
+        return None
+    info = xgr.TokenizerInfo.from_huggingface(tokenizer, vocab_size=vocab_size)
+    return xgr.GrammarCompiler(info)
