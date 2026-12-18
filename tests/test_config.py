@@ -25,3 +25,13 @@ def test_yaml_env_and_override_precedence(tmp_path, monkeypatch):
 def test_explicit_model_wins_over_profile(monkeypatch):
     monkeypatch.setenv("MIZAN_LLM__MODEL", "glm4:9b")
     assert load_config().model_name == "glm4:9b"
+
+
+def test_api_key_never_appears_in_dumps(monkeypatch):
+    from mizan.config import load_config
+
+    monkeypatch.setenv("MIZAN_LLM__OPENAI_API_KEY", "sk-test-very-secret")
+    config = load_config()
+    assert config.llm.openai_api_key.get_secret_value() == "sk-test-very-secret"
+    for text in (repr(config), str(config.model_dump()), config.model_dump_json()):
+        assert "sk-test-very-secret" not in text

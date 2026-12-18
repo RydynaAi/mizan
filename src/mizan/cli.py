@@ -186,6 +186,40 @@ def run_backtest_cli(args: argparse.Namespace, config: MizanConfig) -> dict:
     }
 
 
+def run_hosting(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
+    """`site`, `archive` and `publish`: build the website and sync with Hugging Face."""
+    if args.command == "site":
+        from mizan.site import SiteConfig, build_site  # noqa: PLC0415
+
+        cfg = SiteConfig(data=["data/", *(args.data_url or [])], live_space=args.live_space)
+        out = build_site(args.dest, args.outputs, args.backtest, cfg)
+        sys.stdout.write(f"Website written to {out}\n")
+        return 0
+    if args.command == "archive":
+        if args.action == "pull":
+            if not args.dataset:
+                parser.error("archive pull needs --dataset")
+            from mizan.publish import pull_archive  # noqa: PLC0415
+
+            pull_archive(args.dataset, args.outputs)
+        from mizan.batch import rebuild_index  # noqa: PLC0415
+
+        index = rebuild_index(args.outputs)
+        sys.stdout.write(f"Archive has {len(index.entries)} report(s)\n")
+        return 0
+    if args.command == "publish":
+        from mizan import publish  # noqa: PLC0415
+
+        if args.outputs and args.dataset:
+            url = publish.publish_archive(args.outputs, args.dataset)
+            sys.stdout.write(f"Reports uploaded: {url}\n")
+        if args.site and args.space:
+            url = publish.publish_site(args.site, args.space)
+            sys.stdout.write(f"Website uploaded: {url}\n")
+        return 0
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="mizan", description="Mizan research system")
     parser.add_argument("--version", action="version", version=f"mizan {__version__}")
@@ -230,6 +264,10 @@ def main(argv: list[str] | None = None) -> int:
     pub.add_argument("--space", default=None, help="Static Space id for the website")
     pub.add_argument("--outputs", type=Path, default=None, help="Report archive to upload")
     pub.add_argument("--dataset", default=None, help="Dataset id for the reports")
+    arc = sub.add_parser("archive", help="Maintain the report archive")
+    arc.add_argument("action", choices=["pull", "reindex"])
+    arc.add_argument("--outputs", type=Path, default=Path("outputs"))
+    arc.add_argument("--dataset", default=None, help="Dataset id (for pull)")
     agents = sub.add_parser("analysts", help="Run the data collector and the five analysts")
     agents.add_argument("ticker")
     agents.add_argument("--date", type=date.fromisoformat, default=date.today())
@@ -245,23 +283,8 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.write(json.dumps(summary, ensure_ascii=False, indent=2) + "\n")
         sys.stderr.write(f"\n{DISCLAIMER_EN}\n")
         return 0
-    if args.command == "site":
-        from mizan.site import SiteConfig, build_site  # noqa: PLC0415
-
-        cfg = SiteConfig(data=["data/", *(args.data_url or [])], live_space=args.live_space)
-        out = build_site(args.dest, args.outputs, args.backtest, cfg)
-        sys.stdout.write(f"Website written to {out}\n")
-        return 0
-    if args.command == "publish":
-        from mizan import publish  # noqa: PLC0415
-
-        if args.outputs and args.dataset:
-            url = publish.publish_archive(args.outputs, args.dataset)
-            sys.stdout.write(f"Reports uploaded: {url}\n")
-        if args.site and args.space:
-            url = publish.publish_site(args.site, args.space)
-            sys.stdout.write(f"Website uploaded: {url}\n")
-        return 0
+    if args.command in {"site", "archive", "publish"}:
+        return run_hosting(args, parser)
     if args.command in {"basket", "backtest"}:
         if args.command == "basket":
             summary = run_basket(args.date, config, args.out, args.tickers)

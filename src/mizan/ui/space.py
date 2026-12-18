@@ -30,10 +30,12 @@ _SAFE = re.compile(r"[^\w .,:%()\-]")
 
 
 def latest_session_date(now: datetime | None = None) -> date:
-    """Most recent day whose close is final: today after 15:30 Riyadh, otherwise yesterday."""
+    """Most recent Tadawul session whose close is final (after 15:30 Riyadh, Sunday to Thursday)."""
     now = (now or datetime.now(RIYADH)).astimezone(RIYADH)
     day = now.date()
     if (now.hour, now.minute) < (15, 30):
+        day -= timedelta(days=1)
+    while day.weekday() in (4, 5):  # Friday and Saturday are the weekend
         day -= timedelta(days=1)
     return day
 

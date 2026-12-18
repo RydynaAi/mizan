@@ -1,0 +1,32 @@
+# Local stack: Ollama + the Mizan web app on http://localhost:7860
+#   docker compose up -d
+#   docker compose exec ollama ollama pull qwen3:4b      # once
+#   docker compose run --rm mizan mizan analyze 2222.SR  # command-line use
+services:
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama:/root/.ollama
+    environment:
+      OLLAMA_KEEP_ALIVE: 2m
+      OLLAMA_MAX_LOADED_MODELS: "1"
+    restart: unless-stopped
+
+  mizan:
+    build: .
+    depends_on:
+      - ollama
+    ports:
+      - "127.0.0.1:7860:7860"   # local only; nothing is exposed to your network
+    environment:
+      MIZAN_LLM__OLLAMA_HOST: http://ollama:11434
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - mizan-data:/data
+    restart: unless-stopped
+
+volumes:
+  ollama:
+  mizan-data:

@@ -12,6 +12,7 @@ import json
 import shutil
 import statistics
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field
 
@@ -35,6 +36,30 @@ class SiteConfig(BaseModel):
     )
     rating_style: str = Field("outlook", pattern="^(outlook|action)$")
     version: str = __version__
+
+
+def _origin(url: str) -> str | None:
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc}" if parts.scheme in {"http", "https"} else None
+
+
+def connect_sources(config: SiteConfig) -> list[str]:
+    """Hosts the page may fetch from (Content-Security-Policy). Everything else is blocked."""
+    hosts: list[str] = []
+    for base in config.data:
+        origin = _origin(base)
+        if origin:
+            hosts.append(origin)
+            if origin == "https://huggingface.co":  # files may redirect to HF's CDN hosts
+                hosts += ["https://*.huggingface.co", "https://*.hf.co"]
+    live = config.live_space
+    if live:
+        origin = _origin(live)
+        if origin:
+            hosts += [origin, origin.replace("http", "ws", 1)]
+        else:
+            hosts += ["https://huggingface.co", "https://*.hf.space", "wss://*.hf.space"]
+    return list(dict.fromkeys(hosts))
 
 
 def _peer_medians(root: Path, paths: list[str]) -> dict[str, float]:
@@ -98,6 +123,11 @@ def build_site(
         if source is not None:
             shutil.copy2(source, data / "backtest.json")
 
+    page = dest / "index.html"
+    page.write_text(
+        page.read_text(encoding="utf-8").replace("__CONNECT__", " ".join(connect_sources(config))),
+        encoding="utf-8",
+    )
     payload = json.dumps(config.model_dump(), ensure_ascii=False, indent=2)
     (dest / "config.js").write_text(f"window.MIZAN_CONFIG = {payload};\n", encoding="utf-8")
     return dest

@@ -1,0 +1,13 @@
+.git
+.venv
+.env
+.env.*
+!.env.example
+.mizan
+outputs
+dist
+backtest/results
+**/__pycache__
+.pytest_cache
+.ruff_cache
+docs/design

@@ -1,0 +1,151 @@
+# Regenerates the basket reports on GitHub's free runners and publishes them.
+#
+# Setup (repository Settings > Secrets and variables > Actions):
+#   secret   HF_TOKEN        Hugging Face token with write access
+#   variable HF_DATASET      e.g. your-user/mizan-reports   (report archive)
+#   variable HF_SITE_SPACE   e.g. your-user/mizan           (static website)
+#   variable HF_LIVE_SPACE   e.g. your-user/mizan-live      (optional, live analysis)
+# Without them the workflow still runs and keeps the built website as a download.
+name: Refresh reports
+
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Analysis date YYYY-MM-DD (empty: latest Tadawul close)"
+        required: false
+      tickers:
+        description: "Space-separated tickers (empty: whole basket)"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: refresh-reports
+  cancel-in-progress: false
+
+env:
+  MIZAN_PROFILE: dev            # qwen3:1.7b; CPU runners are too slow for qwen3:4b x 12 stocks
+  MIZAN_LLM__PROVIDER: ollama
+  MIZAN_FORECAST__DEVICE: cpu
+  OLLAMA_MODEL: qwen3:1.7b
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      date: ${{ steps.plan.outputs.date }}
+      tickers: ${{ steps.plan.outputs.tickers }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - run: uv sync --locked
+      - id: plan
+        env:
+          IN_DATE: ${{ github.event.inputs.date }}
+          IN_TICKERS: ${{ github.event.inputs.tickers }}
+        run: |
+          uv run python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          from mizan.basket import load_basket
+          from mizan.ui.space import latest_session_date
+          day = os.environ.get("IN_DATE") or latest_session_date().isoformat()
+          tickers = os.environ.get("IN_TICKERS", "").split() or [s.ticker for s in load_basket().stocks]
+          print(f"date={day}")
+          print(f"tickers={json.dumps(tickers)}")
+          PY
+
+  analyze:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        ticker: ${{ fromJSON(needs.plan.outputs.tickers) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - name: Install Mizan with CPU-only PyTorch
+        run: |
+          uv sync --locked --extra ui
+          uv pip install --index-url https://download.pytorch.org/whl/cpu torch
+          uv pip install einops safetensors tqdm transformers
+      - name: Cache models
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.ollama/models
+            ~/.cache/huggingface
+          key: models-${{ env.OLLAMA_MODEL }}-v1
+      - name: Start Ollama
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          sudo systemctl stop ollama 2>/dev/null || true
+          nohup ollama serve > /tmp/ollama.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:11434/api/version && break; sleep 2; done
+          ollama pull "$OLLAMA_MODEL"
+      - name: Analyse ${{ matrix.ticker }}
+        env:
+          DAY: ${{ needs.plan.outputs.date }}
+          TICKER: ${{ matrix.ticker }}
+        run: uv run --no-sync mizan basket --date "$DAY" --tickers "$TICKER" --out outputs
+      - name: Keep the report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: report-${{ strategy.job-index }}
+          path: |
+            outputs/*/*/report.json
+            outputs/*/*/report.*.md
+            outputs/last-run.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  publish:
+    needs: [plan, analyze]
+    if: ${{ always() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_DATASET: ${{ vars.HF_DATASET }}
+      HF_SITE_SPACE: ${{ vars.HF_SITE_SPACE }}
+      HF_LIVE_SPACE: ${{ vars.HF_LIVE_SPACE }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - run: uv sync --locked --extra ui
+      - name: Pull the existing archive
+        if: ${{ env.HF_DATASET != '' }}
+        run: uv run --no-sync mizan archive pull --dataset "$HF_DATASET" --outputs outputs
+      - name: Add the new reports
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: report-*
+          merge-multiple: true
+          path: outputs
+      - run: uv run --no-sync mizan archive reindex --outputs outputs
+      - name: Publish reports to the dataset
+        if: ${{ env.HF_DATASET != '' && env.HF_TOKEN != '' }}
+        run: uv run --no-sync mizan publish --outputs outputs --dataset "$HF_DATASET"
+      - name: Build the website
+        run: |
+          args=()
+          if [ -n "$HF_LIVE_SPACE" ]; then args+=(--live-space "$HF_LIVE_SPACE"); fi
+          if [ -n "$HF_DATASET" ]; then args+=(--data-url "https://huggingface.co/datasets/$HF_DATASET/resolve/main/"); fi
+          uv run --no-sync mizan site --outputs outputs --dest dist/site "${args[@]}"
+      - name: Publish the website
+        if: ${{ env.HF_SITE_SPACE != '' && env.HF_TOKEN != '' }}
+        run: uv run --no-sync mizan publish --site dist/site --space "$HF_SITE_SPACE"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: website
+          path: dist/site
+          retention-days: 14

@@ -13,7 +13,7 @@
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 [![LangGraph](https://img.shields.io/badge/orchestration-LangGraph-1C3C3C.svg)](https://github.com/langchain-ai/langgraph)
 [![MCP](https://img.shields.io/badge/tools-MCP-8A2BE2.svg)](https://modelcontextprotocol.io)
-[![Status](https://img.shields.io/badge/status-Phase%206%20of%207-orange.svg)](#roadmap)
+[![Status](https://img.shields.io/badge/status-v0.1%20complete-brightgreen.svg)](#roadmap)
 
 </div>
 
@@ -153,6 +153,8 @@ All settings have sensible defaults. Override them in `.env` (see [`.env.example
 | `MIZAN_DATA__ANNUAL_REPORT_LAG_DAYS` | `90` | Days after year end before annual results count as public |
 | `MIZAN_VALUATION__RISK_FREE_RATE` | `0.05` | CAPM risk-free rate |
 | `MIZAN_VALUATION__EQUITY_RISK_PREMIUM` | `0.065` | CAPM equity risk premium |
+| `MIZAN_DATA__NEWS_DISPLAY` | `gist` | `gist` (Mizan's own words + link), `headline` or `link_only` |
+| `MIZAN_OBSERVABILITY__LANGFUSE_ENABLED` | `false` | Trace every model call to a self-hosted [Langfuse](https://langfuse.com) (`uv sync --extra tracing`) |
 
 Mizan is tuned for an 8 GB laptop: one model in memory at a time, thinking mode off, and short keep-alive so memory is released between agents.
 
@@ -175,6 +177,24 @@ uv run mizan publish --site dist/site --space YOUR_USER/mizan
 ```
 
 See [`docs/deploy.md`](docs/deploy.md) for the full setup.
+
+### Automatic refresh
+
+The [`Refresh reports`](.github/workflows/refresh.yml) workflow regenerates the basket on GitHub's free runners and publishes the archive and the website to Hugging Face. Each stock runs as its own parallel job with `qwen3:1.7b` on CPU, so a full refresh fits well inside GitHub's limits. It needs one secret (`HF_TOKEN`) and up to three variables; see the comments at the top of the file.
+
+### Docker
+
+```bash
+docker compose up -d
+docker compose exec ollama ollama pull qwen3:4b
+# open http://localhost:7860
+```
+
+The compose stack runs Ollama and the local app, binds only to `127.0.0.1`, and reads optional settings from `.env`.
+
+## Security
+
+Mizan runs without any API key. Optional keys live only in your `.env`, GitHub Actions secrets or Hugging Face Space secrets, and never reach the repository, the website or the reports. Every push is scanned for leaked keys, workflows run read-only with pinned actions, and the website ships a strict Content-Security-Policy. See [`SECURITY.md`](SECURITY.md).
 
 ## Backtesting
 
@@ -209,7 +229,7 @@ A full `llm` run is 12 stocks × 36 months = 432 pipeline runs, which takes days
 - [x] **Phase 4:** Debate, risk manager, director, verifier, LangGraph wiring with checkpoints
 - [x] **Phase 5:** Bilingual report, `mizan analyze`, basket archive, local UI, backtest engine
 - [x] **Phase 6:** Public website, ZeroGPU live analysis, Hugging Face publishing
-- [ ] **Phase 7:** Scheduled refresh, Docker, full documentation
+- [x] **Phase 7:** Automatic refresh workflow, Docker, Langfuse tracing, security hardening, full documentation
 
 ## Extending Mizan
 
@@ -231,7 +251,7 @@ Tests run fully offline against synthetic fixtures and a fake LLM. Tests that to
 
 ## Data sources
 
-Mizan uses each data source only within its published terms and stores only headlines and links for news, never article text. See [`docs/data-sources.md`](docs/data-sources.md) for the full review.
+Mizan uses each data source only within its published terms. For news it shows a short gist in its own words with a link to the publisher, never the headline or article text. See [`docs/data-sources.md`](docs/data-sources.md) for the full review.
 
 ## Credits
 
@@ -253,6 +273,8 @@ Mizan stands on the shoulders of these open-source projects:
 | [FinBERT](https://huggingface.co/ProsusAI/finbert) | English financial sentiment model, downloaded at runtime | CC BY-NC-SA 4.0 (non-commercial) |
 | [AraFinNews](https://github.com/ArabicNLP-UK/AraFinNews) | Arabic financial news evaluation data | CC BY-NC 4.0 |
 | [Gradio](https://github.com/gradio-app/gradio) | Live analysis interface | Apache-2.0 |
+| [Langfuse](https://github.com/langfuse/langfuse) | Optional tracing | MIT |
+| [gitleaks](https://github.com/gitleaks/gitleaks) | Secret scanning in CI | MIT |
 | [@gradio/client](https://www.npmjs.com/package/@gradio/client) | Website connection to the live Space (vendored) | Apache-2.0 |
 
 ## Disclaimer

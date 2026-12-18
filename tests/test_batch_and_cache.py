@@ -61,3 +61,14 @@ def test_generate_basket_writes_archive_and_survives_failures(toolkit, tmp_path)
     )
     assert len(load_index(tmp_path).entries) == 1
     assert isinstance(entry.as_of, date)
+
+
+def test_rebuild_index_scans_reports(toolkit, tmp_path):  # noqa: F811
+    from mizan.batch import archive_result, rebuild_index
+
+    graph = make_graph(toolkit, ScriptedLLM(bad_drafts=0))
+    archive_result(graph.run("2222.SR", AS_OF), tmp_path, "gist")
+    (tmp_path / "index.json").unlink()
+    index = rebuild_index(tmp_path)
+    assert [(e.ticker, e.as_of) for e in index.entries] == [("2222.SR", AS_OF)]
+    assert load_index(tmp_path).entries[0].path == "2222.SR/2024-12-15"

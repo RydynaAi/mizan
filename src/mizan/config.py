@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -32,7 +32,7 @@ class LLMSettings(BaseModel):
     ollama_keep_alive: str = "2m"
     ollama_num_ctx: int = 8192
     openai_base_url: str | None = None
-    openai_api_key: str | None = Field(default=None, repr=False)
+    openai_api_key: SecretStr | None = Field(default=None, repr=False)
     hf_model: str | None = None
 
 

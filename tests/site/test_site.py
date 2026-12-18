@@ -44,6 +44,13 @@ def test_build_site_bundles_archive_and_config(graph, tmp_path):
     cfg = json.loads(config.split("=", 1)[1].rstrip(";\n"))
     assert cfg["live_space"] == "user/space"
     assert cfg["rating_style"] == "outlook"
+    html = (site / "index.html").read_text()
+    assert "__CONNECT__" not in html
+    assert (
+        "connect-src 'self' https://example.org https://huggingface.co https://*.hf.space" in html
+    )
+    assert "<script>" not in html  # no inline scripts, so the CSP can forbid them
+    assert "token" not in config.lower()
 
 
 def test_build_site_without_archive(tmp_path):
@@ -93,6 +100,9 @@ def test_latest_session_date():
     assert latest_session_date(datetime(2026, 12, 17, 16, 0, tzinfo=riyadh)) == date(2026, 12, 17)
     assert latest_session_date(datetime(2026, 12, 17, 10, 0, tzinfo=riyadh)) == date(2026, 12, 16)
     assert latest_session_date(datetime(2026, 12, 17, 13, 0, tzinfo=UTC)) == date(2026, 12, 17)
+    # Saturday 19 Dec and Sunday morning both fall back to Thursday 17 Dec
+    assert latest_session_date(datetime(2026, 12, 19, 18, 0, tzinfo=riyadh)) == date(2026, 12, 17)
+    assert latest_session_date(datetime(2026, 12, 20, 9, 0, tzinfo=riyadh)) == date(2026, 12, 17)
 
 
 def test_space_app_builds(graph):

@@ -123,3 +123,28 @@ def generate_basket(
     summary = {"as_of": as_of.isoformat(), "done": done, "failed": failed}
     (Path(root) / "last-run.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     return summary
+
+
+def rebuild_index(root: str | Path) -> ArchiveIndex:
+    """Recreate the archive index from every `{ticker}/{date}/report.json` under `root`."""
+    from mizan.report.contract import PublishedReport  # noqa: PLC0415
+
+    root = Path(root)
+    index = ArchiveIndex(updated_at=datetime.now(UTC))
+    for path in sorted(root.glob("*/*/report.json")):
+        report = PublishedReport.model_validate_json(path.read_text(encoding="utf-8"))
+        index.upsert(
+            ArchiveEntry(
+                ticker=report.ticker,
+                as_of=report.as_of,
+                company=report.company,
+                sector=report.sector,
+                rating=report.rating,
+                confidence=report.confidence,
+                path=path.parent.relative_to(root).as_posix(),
+                generated_at=report.generated_at,
+                llm=report.llm,
+            )
+        )
+    save_index(index, root)
+    return index

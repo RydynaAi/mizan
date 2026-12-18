@@ -43,6 +43,7 @@ ml = [
     "transformers>=4.45",
 ]
 ui = ["gradio>=6.0", "huggingface-hub>=0.33"]
+tracing = ["langfuse>=5.0"]
 
 [project.scripts]
 mizan = "mizan.cli:main"

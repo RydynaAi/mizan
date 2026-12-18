@@ -5,6 +5,7 @@ Requires `huggingface_hub` (in the `ml` extra) and a write token in `HF_TOKEN`.
 
 from __future__ import annotations
 
+import contextlib
 import io
 import os
 from pathlib import Path
@@ -113,3 +114,21 @@ class DatasetArchive:
             commit_message=f"Live report {report.ticker} {report.as_of}",
         )
         return entry
+
+
+def pull_archive(dataset_id: str, dest: str | Path, token: str | None = None) -> Path:
+    """Download the dataset archive (index and reports) into `dest`. Missing dataset is fine."""
+    from huggingface_hub import snapshot_download  # noqa: PLC0415
+    from huggingface_hub.errors import RepositoryNotFoundError  # noqa: PLC0415
+
+    dest = Path(dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    with contextlib.suppress(RepositoryNotFoundError):
+        snapshot_download(
+            dataset_id,
+            repo_type="dataset",
+            local_dir=str(dest),
+            allow_patterns=[INDEX_NAME, "*/*/report.json", "*/*/report.*.md"],
+            token=token or os.environ.get("HF_TOKEN"),
+        )
+    return dest
