@@ -1,5 +1,9 @@
 import json
 
+import pytest
+
+pytest.importorskip("gradio")  # the `ui` extra
+
 from fastapi.testclient import TestClient
 
 from mizan.config import MizanConfig
