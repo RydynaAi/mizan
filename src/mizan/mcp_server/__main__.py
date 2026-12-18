@@ -7,6 +7,7 @@ from pathlib import Path
 
 from mizan.cli import build_market_data
 from mizan.config import load_config
+from mizan.forecasting.kronos import create_forecaster
 from mizan.mcp_server.server import build_server
 from mizan.mcp_server.toolkit import MizanToolkit
 
@@ -19,7 +20,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--config", type=Path, default=None)
     args = parser.parse_args(argv)
     config = load_config(args.config)
-    server = build_server(MizanToolkit(build_market_data(config), config))
+    forecaster = create_forecaster(config.forecast)
+    server = build_server(MizanToolkit(build_market_data(config), config, forecaster))
     if args.transport == "http":
         server.run(transport="http", host=args.host, port=args.port)
     else:

@@ -31,7 +31,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-transformers = ["transformers>=4.45", "torch>=2.4", "accelerate>=0.34"]
+ml = [
+    "einops>=0.8",
+    "huggingface-hub>=0.33",
+    "safetensors>=0.4",
+    "torch>=2.4",
+    "tqdm>=4.66",
+    "transformers>=4.45",
+]
 
 [project.scripts]
 mizan = "mizan.cli:main"
@@ -57,6 +64,7 @@ packages = ["src/mizan"]
 line-length = 100
 target-version = "py311"
 src = ["src", "tests"]
+extend-exclude = ["src/mizan/forecasting/_kronos"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF", "PT", "ANN", "C4", "PL"]

@@ -84,3 +84,28 @@ class BootstrapForecaster:
         rng = np.random.default_rng(self.seed)
         draws = rng.choice(rets, size=(samples, horizon), replace=True)
         return float(prices["close"].iloc[-1]) * np.exp(np.cumsum(draws, axis=1))
+
+
+class FallbackForecaster:
+    """Tries the primary forecaster and falls back when it cannot run. `name` reports which ran."""
+
+    def __init__(self, primary: Forecaster, fallback: Forecaster) -> None:
+        self.primary = primary
+        self.fallback = fallback
+        self.name = primary.name
+        self.last_error: str | None = None
+
+    def sample_paths(self, prices: pd.DataFrame, horizon: int, samples: int) -> np.ndarray:
+        try:
+            paths = self.primary.sample_paths(prices, horizon, samples)
+            self.name = self.primary.name
+            self.last_error = None
+        except Exception as exc:
+            self.last_error = f"{self.primary.name} unavailable: {exc}"
+            self.name = self.fallback.name
+            return self.fallback.sample_paths(prices, horizon, samples)
+        finally:
+            release = getattr(self.primary, "release", None)
+            if callable(release):
+                release()
+        return paths

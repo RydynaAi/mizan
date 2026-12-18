@@ -55,3 +55,13 @@ Proxies are used when statements do not separate interest-bearing items. To use 
   interest_bearing_debt: 250000000000
   non_permissible_income: 1200000000
 ```
+
+## Forecasting engine
+
+`MIZAN_FORECAST__ENGINE` selects the engine: `auto` (default: Kronos when the `ml` extra is installed, otherwise the bootstrap baseline, falling back automatically if Kronos cannot load), `kronos`, or `bootstrap`.
+
+```bash
+uv sync --extra ml     # installs torch, transformers and Kronos dependencies (CPU is fine)
+```
+
+Kronos-small has 24.7M parameters and runs on CPU. Each forecast draws `MIZAN_FORECAST__SAMPLES` independent paths (default 32) in batches of `MIZAN_FORECAST__BATCH_SIZE`, then releases the model from memory. Kronos code is vendored under `src/mizan/forecasting/_kronos/` with its MIT license because it is not published on PyPI.

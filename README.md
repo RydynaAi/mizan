@@ -13,7 +13,7 @@
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 [![LangGraph](https://img.shields.io/badge/orchestration-LangGraph-1C3C3C.svg)](https://github.com/langchain-ai/langgraph)
 [![MCP](https://img.shields.io/badge/tools-MCP-8A2BE2.svg)](https://modelcontextprotocol.io)
-[![Status](https://img.shields.io/badge/status-Phase%201%20of%207-orange.svg)](#roadmap)
+[![Status](https://img.shields.io/badge/status-Phase%203%20of%207-orange.svg)](#roadmap)
 
 </div>
 
@@ -70,7 +70,7 @@ flowchart TD
 | Fundamental Analyst | Interprets ratios, growth, margins, leverage and valuation | Deterministic finance module |
 | Technical Analyst | Interprets trend, momentum, volatility and volume | In-house indicator library |
 | Forecast Analyst | Probabilistic price and volatility forecast with uncertainty bands | [Kronos-small](https://huggingface.co/NeoQuasar/Kronos-small) |
-| News & Sentiment Analyst | Scores Arabic and English headlines and flags material events | CAMeLBERT sentiment models |
+| News & Sentiment Analyst | Scores Arabic and English headlines, writes a short gist of each in its own words, flags material events | CAMeLBERT (Arabic), FinBERT (English) |
 | Shariah Screener | AAOIFI-style ratio screens and purification estimate | Deterministic finance module |
 | Bull Researcher | Builds the strongest evidence-based positive case | Local LLM |
 | Bear Researcher | Builds the strongest evidence-based negative case | Local LLM |
@@ -149,8 +149,8 @@ Results will be published here in Phase 5.
 ## Roadmap
 
 - [x] **Phase 1:** Foundations: config, pluggable LLM layer, cached point-in-time data layer, deterministic finance module, CI
-- [ ] **Phase 2:** `mizan-mcp` server exposing all tools to agents and to any MCP client
-- [ ] **Phase 3:** Analyst agents, Shariah screener, Kronos forecasting
+- [x] **Phase 2:** `mizan-mcp` server exposing all tools to agents and to any MCP client
+- [x] **Phase 3:** Analyst agents, Shariah screener, Kronos forecasting
 - [ ] **Phase 4:** Debate, risk manager, director, verifier, LangGraph wiring with checkpoints
 - [ ] **Phase 5:** Bilingual report, `mizan analyze`, backtest results
 - [ ] **Phase 6:** Public web platform and live analysis
@@ -161,7 +161,8 @@ Results will be published here in Phase 5.
 - **New data source:** implement the `PriceProvider`, `FundamentalsProvider` or `NewsProvider` protocol in `src/mizan/data/providers/` and pass it to `MarketData`. Caching and point-in-time filtering apply automatically.
 - **New LLM backend:** subclass `LLMProvider` in `src/mizan/llm/` and implement `_chat`. Structured output, JSON repair and retries are inherited.
 - **New calculation:** add a pure function under `src/mizan/finance/` with tests that pin hand-computed values.
-- Agent and MCP tool guides arrive with Phases 2 and 3.
+- **New MCP tool:** add a method to `MizanToolkit` that returns a `ToolOutput` subclass with facts, register it in `build_server`, and map it in `OUTPUT_TYPES`. See [`docs/mcp-server.md`](docs/mcp-server.md).
+- **New agent:** add a prompt in `src/mizan/agents/prompts/` (include `{{rules}}`), subclass `Agent`, and run `check_claims` on its output so every cited id is validated.
 
 ## Development
 
@@ -193,7 +194,8 @@ Mizan stands on the shoulders of these open-source projects:
 | [DuckDB](https://github.com/duckdb/duckdb) | Local data cache | MIT |
 | [Ollama](https://github.com/ollama/ollama) | Local model runtime | MIT |
 | [Qwen3](https://github.com/QwenLM/Qwen3) | Default open-weight LLM | Apache-2.0 |
-| [CAMeLBERT](https://huggingface.co/CAMeL-Lab) | Arabic sentiment models | Apache-2.0 |
+| [CAMeLBERT](https://huggingface.co/CAMeL-Lab) | Arabic sentiment model | Apache-2.0 |
+| [FinBERT](https://huggingface.co/ProsusAI/finbert) | English financial sentiment model, downloaded at runtime | CC BY-NC-SA 4.0 (non-commercial) |
 | [AraFinNews](https://github.com/ArabicNLP-UK/AraFinNews) | Arabic financial news evaluation data | CC BY-NC 4.0 |
 | [Gradio](https://github.com/gradio-app/gradio) | Live analysis interface | Apache-2.0 |
 

@@ -68,6 +68,52 @@ def run_check(ticker: str, as_of: date, config: MizanConfig) -> dict:
     }
 
 
+def run_analysts(ticker: str, as_of: date, config: MizanConfig) -> dict:
+    """Collect data through MCP and run the five analysts (Phase 3 preview of `analyze`)."""
+    import asyncio  # noqa: PLC0415
+
+    from mizan.agents.analysts import (  # noqa: PLC0415
+        ForecastAnalyst,
+        FundamentalAnalyst,
+        NewsAnalyst,
+        ShariahScreener,
+        TechnicalAnalyst,
+    )
+    from mizan.agents.data_collector import collect  # noqa: PLC0415
+    from mizan.forecasting.kronos import create_forecaster  # noqa: PLC0415
+    from mizan.llm import create_provider  # noqa: PLC0415
+    from mizan.mcp_server import MizanToolkit, build_server  # noqa: PLC0415
+    from mizan.mcp_server.client import MizanToolClient  # noqa: PLC0415
+    from mizan.nlp.sentiment import HFSentiment  # noqa: PLC0415
+
+    toolkit = MizanToolkit(build_market_data(config), config, create_forecaster(config.forecast))
+
+    async def gather() -> object:
+        async with MizanToolClient(build_server(toolkit)) as client:
+            return await collect(client, ticker, as_of)
+
+    bundle = asyncio.run(gather())
+    llm = create_provider(config)
+    sentiment = HFSentiment(config.sentiment) if config.sentiment.enabled else None
+    reports = {}
+    for agent in (
+        FundamentalAnalyst(llm),
+        TechnicalAnalyst(llm),
+        ForecastAnalyst(llm),
+        NewsAnalyst(llm, sentiment),
+        ShariahScreener(llm),
+    ):
+        reports[agent.name] = agent.run(bundle).model_dump(mode="json")
+        if sentiment is not None and isinstance(agent, NewsAnalyst):
+            sentiment.release()
+    return {
+        "ticker": ticker,
+        "as_of": as_of.isoformat(),
+        "errors": bundle.errors,
+        "reports": reports,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="mizan", description="Mizan research system")
     parser.add_argument("--version", action="version", version=f"mizan {__version__}")
@@ -77,11 +123,16 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument("ticker", help="Tadawul ticker, for example 2222.SR")
     check.add_argument("--date", type=date.fromisoformat, default=date.today())
     check.add_argument("--out", type=Path, default=None, help="Write JSON here")
+    agents = sub.add_parser("analysts", help="Run the data collector and the five analysts")
+    agents.add_argument("ticker")
+    agents.add_argument("--date", type=date.fromisoformat, default=date.today())
+    agents.add_argument("--out", type=Path, default=None)
     args = parser.parse_args(argv)
 
     config = load_config(args.config)
-    if args.command == "check":
-        result = run_check(args.ticker, args.date, config)
+    if args.command in {"check", "analysts"}:
+        runner = run_check if args.command == "check" else run_analysts
+        result = runner(args.ticker, args.date, config)
         text = json.dumps(result, ensure_ascii=False, indent=2, default=str)
         if args.out:
             args.out.write_text(text, encoding="utf-8")

@@ -9,7 +9,7 @@ from mizan.llm.base import ChatMessage, LLMError, LLMProvider
 
 
 class TransformersProvider(LLMProvider):
-    """Runs a chat model with `transformers`. Requires the `transformers` extra."""
+    """Runs a chat model with `transformers`. Requires the `ml` extra."""
 
     name = "transformers"
 
@@ -21,7 +21,7 @@ class TransformersProvider(LLMProvider):
             import torch  # noqa: PLC0415
             from transformers import AutoModelForCausalLM, AutoTokenizer  # noqa: PLC0415
         except ImportError as exc:
-            raise LLMError("Install the transformers extra: uv sync --extra transformers") from exc
+            raise LLMError("Install the transformers extra: uv sync --extra ml") from exc
         self._torch = torch
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.think = think

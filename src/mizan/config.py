@@ -70,6 +70,25 @@ class ShariahSettings(BaseModel):
     max_non_permissible_income_ratio: float = 0.05
 
 
+class ForecastSettings(BaseModel):
+    engine: Literal["auto", "kronos", "bootstrap"] = "auto"
+    model_id: str = "NeoQuasar/Kronos-small"
+    tokenizer_id: str = "NeoQuasar/Kronos-Tokenizer-base"
+    max_context: int = 512
+    horizon_days: int = 20
+    samples: int = 32
+    batch_size: int = 16
+    temperature: float = 1.0
+    top_p: float = 0.9
+    device: str | None = None
+
+
+class SentimentSettings(BaseModel):
+    enabled: bool = True
+    arabic_model: str = "CAMeL-Lab/bert-base-arabic-camelbert-msa-sentiment"
+    english_model: str = "ProsusAI/finbert"
+
+
 class DebateSettings(BaseModel):
     rounds: int = Field(default=1, ge=1, le=5)
     verifier_max_retries: int = Field(default=2, ge=0, le=5)
@@ -96,6 +115,8 @@ class MizanConfig(BaseSettings):
     valuation: ValuationSettings = Field(default_factory=ValuationSettings)
     shariah: ShariahSettings = Field(default_factory=ShariahSettings)
     debate: DebateSettings = Field(default_factory=DebateSettings)
+    forecast: ForecastSettings = Field(default_factory=ForecastSettings)
+    sentiment: SentimentSettings = Field(default_factory=SentimentSettings)
     observability: ObservabilitySettings = Field(default_factory=ObservabilitySettings)
 
     @property

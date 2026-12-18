@@ -525,7 +525,10 @@ class MizanToolkit:
             as_of,
             src,
         )
-        return s.ForecastOutput(ticker=ticker, as_of=as_of, forecast=fc, facts=facts.facts)
+        notes = [msg] if (msg := getattr(self.forecaster, "last_error", None)) else []
+        return s.ForecastOutput(
+            ticker=ticker, as_of=as_of, forecast=fc, facts=facts.facts, notes=notes
+        )
 
     def _overrides(self, ticker: str) -> dict[str, float]:
         path = self.config.data.shariah_overrides_path
