@@ -105,6 +105,13 @@ jobs:
           DAY: ${{ needs.plan.outputs.date }}
           TICKER: ${{ matrix.ticker }}
         run: uv run --no-sync mizan basket --date "$DAY" --tickers "$TICKER" --out outputs
+      - name: Show the verdict
+        if: ${{ always() }}
+        run: |
+          for f in outputs/*/*/report.json; do
+            [ -f "$f" ] || continue
+            jq -r '"\(.ticker) \(.decision.rating) (\(.decision.confidence)%)\nSummary: \(.languages.en.executive_summary)\nDeciding factor: \(.decision.deciding_factor // "-")"' "$f"
+          done
       - name: Keep the report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
