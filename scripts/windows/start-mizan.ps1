@@ -31,21 +31,41 @@ Add-ToPath (Join-Path $env:USERPROFILE ".local\bin")
 if (-not (Have "uv")) {
     Say "Installing uv (official installer from astral.sh)"
     Invoke-RestMethod https://astral.sh/uv/install.ps1 | Invoke-Expression
+    # Use the new uv in this same window, without a restart.
     Add-ToPath (Join-Path $env:USERPROFILE ".local\bin")
+    Add-ToPath (Join-Path $env:USERPROFILE ".cargo\bin")
     if (-not (Have "uv")) { throw "uv did not install. Close this window and run Start-Mizan.bat again." }
 }
 
 # --- Ollama -----------------------------------------------------------------------------
 Add-ToPath (Join-Path $env:LOCALAPPDATA "Programs\Ollama")
+function Install-OllamaDirect {
+    # Official installer from ollama.com. It is only run if Windows confirms it carries a
+    # valid code signature from Ollama, so a damaged or tampered download is refused.
+    $setup = Join-Path $env:TEMP "OllamaSetup.exe"
+    Say "Downloading Ollama from ollama.com (about 2 GB)"
+    Invoke-WebRequest https://ollama.com/download/OllamaSetup.exe -OutFile $setup
+    $sig = Get-AuthenticodeSignature $setup
+    if ($sig.Status -ne "Valid" -or $sig.SignerCertificate.Subject -notmatch "Ollama") {
+        Remove-Item $setup -Force -ErrorAction SilentlyContinue
+        throw "The Ollama download is not signed by Ollama ($($sig.Status)); not running it."
+    }
+    Say "Running the Ollama installer (signed by Ollama)"
+    Start-Process $setup -Wait
+    Remove-Item $setup -Force -ErrorAction SilentlyContinue
+}
+
 if (-not (Have "ollama")) {
     Say "Installing Ollama"
+    $viaWinget = $false
     if (Have "winget") {
+        # winget refuses the download when its catalogue hash is out of date; never skip that check.
         winget install --exact --id Ollama.Ollama --accept-package-agreements --accept-source-agreements
-    } else {
-        $setup = Join-Path $env:TEMP "OllamaSetup.exe"
-        Invoke-WebRequest https://ollama.com/download/OllamaSetup.exe -OutFile $setup
-        Start-Process $setup -Wait
+        $viaWinget = ($LASTEXITCODE -eq 0)
+        if (-not $viaWinget) { Write-Host "winget could not install Ollama; using the official download instead." -ForegroundColor Yellow }
     }
+    Add-ToPath (Join-Path $env:LOCALAPPDATA "Programs\Ollama")
+    if (-not (Have "ollama")) { Install-OllamaDirect }
     Add-ToPath (Join-Path $env:LOCALAPPDATA "Programs\Ollama")
     if (-not (Have "ollama")) { throw "Ollama did not install. Install it from https://ollama.com/download and run this again." }
 }
