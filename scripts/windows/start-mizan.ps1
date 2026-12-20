@@ -7,14 +7,21 @@
   3. Installs Mizan's Python packages (first run only, a few minutes).
   4. Opens Mizan in your browser at http://127.0.0.1:7860 with unlimited live analysis.
 
-  Options:  -Model qwen3:1.7b   smaller and faster model
+  Options:  -Lite                least disk space (about 7 GB instead of 12 GB): the small
+                                 qwen3:1.7b model, a simple statistical price forecast
+                                 instead of Kronos, and no news-sentiment model
+            -Model qwen3:1.7b   smaller and faster model
             -Port 7861           another port
   Everything stays on this computer; the server only listens on 127.0.0.1.
 #>
 param(
-    [string]$Model = $(if ($env:MIZAN_MODEL) { $env:MIZAN_MODEL } else { "qwen3:4b" }),
-    [int]$Port = 7860
+    [string]$Model = "",
+    [int]$Port = 7860,
+    [switch]$Lite
 )
+if (-not $Model) {
+    $Model = if ($env:MIZAN_MODEL) { $env:MIZAN_MODEL } elseif ($Lite) { "qwen3:1.7b" } else { "qwen3:4b" }
+}
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 $Root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
@@ -24,6 +31,26 @@ function Say($text) { Write-Host "`n==> $text" -ForegroundColor Green }
 function Have($name) { [bool](Get-Command $name -ErrorAction SilentlyContinue) }
 function Add-ToPath($dir) {
     if ((Test-Path $dir) -and -not ($env:Path -split ";" -contains $dir)) { $env:Path = "$dir;$env:Path" }
+}
+
+# --- disk space ---------------------------------------------------------------------------
+# Rough sizes in GB: Ollama app 4.5 (+2 while its installer is downloaded), model 1.4-2.6,
+# Python packages 0.6 (lite) or 2.5 (with PyTorch, Kronos and the sentiment models).
+function Free-GB($path) {
+    $drive = (Get-Item $path).PSDrive
+    [math]::Round((Get-PSDrive $drive.Name).Free / 1GB, 1)
+}
+$ollamaHere = (Get-Command ollama -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe"))
+$needOllama = if ($ollamaHere) { 0 } else { 6.5 }
+$needModel = if ($Model -match "1\.7b|0\.6b") { 1.5 } else { 2.7 }
+$needPython = if ($Lite) { 0.8 } else { 2.8 }
+$need = $needOllama + $needModel + $needPython
+$free = Free-GB $env:LOCALAPPDATA
+if ($free -lt $need) {
+    Write-Host "`nNot enough disk space on drive $((Get-Item $env:LOCALAPPDATA).PSDrive.Name): $free GB free, about $need GB needed." -ForegroundColor Red
+    if (-not $Lite) { Write-Host "Try the light setup, which needs about $($needOllama + 1.5 + 0.8) GB:  Start-Mizan.bat -Lite" -ForegroundColor Yellow }
+    Write-Host "Or free space: empty the Recycle Bin, run Disk Cleanup, and delete the folders %TEMP%\WinGet and %TEMP%\OllamaSetup.exe if they are there." -ForegroundColor Yellow
+    exit 1
 }
 
 # --- uv ---------------------------------------------------------------------------------
@@ -90,7 +117,7 @@ if ($installed -notmatch [regex]::Escape($Model)) {
 
 # --- Mizan ------------------------------------------------------------------------------
 Say "Preparing Mizan (the first run downloads its Python packages)"
-uv sync --extra ui --extra ml
+if ($Lite) { uv sync --extra ui } else { uv sync --extra ui --extra ml }
 if ($LASTEXITCODE -ne 0) { throw "Installing Mizan's packages failed." }
 
 $env:MIZAN_LLM__PROVIDER = "ollama"
@@ -98,6 +125,10 @@ $env:MIZAN_LLM__MODEL = $Model
 $env:MIZAN_LLM__TIMEOUT_S = "1800"        # a laptop CPU can take minutes per step
 $env:MIZAN_LLM__OLLAMA_NUM_CTX = "16384"  # room for the full report
 $env:MIZAN_FORECAST__DEVICE = "cpu"
+if ($Lite) {
+    $env:MIZAN_FORECAST__ENGINE = "bootstrap"
+    $env:MIZAN_SENTIMENT__ENABLED = "false"
+}
 $env:GRADIO_ANALYTICS_ENABLED = "False"
 
 Say "Opening Mizan at http://127.0.0.1:$Port  (keep this window open; Ctrl+C stops it)"

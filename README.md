@@ -91,7 +91,7 @@ flowchart TD
 
 The public website shows the pre-generated reports. For **unlimited live analysis of any Tadawul ticker**, run Mizan on your own machine. It opens the same website in your browser, with the agents running on your own CPU through Ollama. No account, no API key, no cost.
 
-**Windows 10/11:** download the repository ([ZIP](https://github.com/RydynaAi/mizan/archive/refs/heads/main.zip) or `git clone`), then double-click **`Start-Mizan.bat`**. The first run installs [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com) with their official installers if they are missing, downloads the `qwen3:4b` model (about 2.5 GB) and Mizan's packages, then opens `http://127.0.0.1:7860`. Later runs start in seconds.
+**Windows 10/11:** download the repository ([ZIP](https://github.com/RydynaAi/mizan/archive/refs/heads/main.zip) or `git clone`), then double-click **`Start-Mizan.bat`**. The first run installs [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com) with their official installers if they are missing, downloads the `qwen3:4b` model (about 2.5 GB) and Mizan's packages, then opens `http://127.0.0.1:7860`. Later runs start in seconds. The full setup needs about **12 GB** of free disk; on a small disk double-click **`Start-Mizan-Lite.bat`** instead (about **7 GB**: the `qwen3:1.7b` model, a statistical price forecast instead of Kronos, and no news-sentiment model). The launcher checks free space before downloading anything.
 
 **macOS / Linux:**
 

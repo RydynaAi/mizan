@@ -1,2 +1,3 @@
 Start-Mizan.bat text eol=crlf
 *.ps1 text eol=crlf
+Start-Mizan-Lite.bat text eol=crlf
