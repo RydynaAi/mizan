@@ -170,6 +170,7 @@ class ReportWriter(Agent):
         content = (
             f"Ticker: {bundle.ticker}\nAnalysis date: {bundle.as_of}\n\n"
             f"Decision: {decision.rating}, confidence {decision.confidence}\n{decision.rationale}\n"
+            f"Deciding factor: {decision.deciding_factor or decision.rationale}\n"
             + "\n".join(f"- {c.text}" for c in decision.key_reasons)
             + f"\n\nAnalyst findings:\n{_analyst_digest(reports)}\n\nDebate:\n"
             f"{_debate_digest(turns)}\n\nRisk ({risk.risk_level}): {risk.summary}\n\n"

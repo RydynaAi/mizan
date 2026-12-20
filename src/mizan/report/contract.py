@@ -27,7 +27,7 @@ from mizan.facts import Fact, Source
 from mizan.finance.indicators import sma
 from mizan.graph.result import ResearchResult
 
-SCHEMA_VERSION = "1.1"
+SCHEMA_VERSION = "1.2"  # 1.2: decision.deciding_factor (optional)
 Lang = Literal["en", "ar"]
 
 

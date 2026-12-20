@@ -32,7 +32,7 @@ from mizan.agents.schemas import (
     VerificationResult,
 )
 from mizan.agents.translator import Translator
-from mizan.agents.verifier import remove_unsupported, verify
+from mizan.agents.verifier import remove_unsupported, sentences, state_verdict, verify
 from mizan.facts import Fact, FactSet
 from mizan.graph.state import MizanState
 from mizan.llm.base import LLMProvider
@@ -211,14 +211,21 @@ class GraphBuilder:
             if state.get("verification")
             else None
         )
+        decision = Decision.model_validate(state["decision"])
         draft = ReportWriter(self.llm).run(
             load_bundle(state),
             load_reports(state),
             load_turns(state),
             RiskReport.model_validate(state["risk"]),
-            Decision.model_validate(state["decision"]),
+            decision,
             previous,
             verification,
+        )
+        draft = state_verdict(
+            draft,
+            decision.rating,
+            decision.confidence,
+            decision.deciding_factor or next(iter(sentences(decision.rationale)), ""),
         )
         attempt = state.get("attempts", 0) + 1
         return {
@@ -233,6 +240,7 @@ class GraphBuilder:
             ReportDraft.model_validate(state["draft"]),
             bundle.facts.by_id(),
             {s.id for s in bundle.facts.sources},
+            rating=Decision.model_validate(state["decision"]).rating,
         )
         detail = (
             "all claims supported"

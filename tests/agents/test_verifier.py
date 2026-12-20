@@ -67,3 +67,38 @@ def test_verify_and_remove_unsupported():
     assert verify(cleaned, FACTS, set()).passed
     arabic = remove_unsupported(draft, result, language="ar")
     assert arabic.sections[1].paragraphs == [EMPTY_SECTION["ar"]]
+
+
+SABIC_SUMMARY = (
+    "The stock is undervalued based on DCF estimates, but faces high liquidity risk. "
+    "The debate centers on whether the stock is overvalued or undervalued."
+)
+
+
+def test_verdict_flags_summary_that_reads_as_the_opposite_view():
+    from mizan.agents.verifier import check_verdict
+
+    problems = [i.problem for i in check_verdict(SABIC_SUMMARY, "Negative")]
+    assert any("does not state the Negative rating" in p for p in problems)
+    assert any("argues against the Negative rating" in p for p in problems)
+    fixed = (
+        "Negative: although the DCF value is above the price, high net debt and weak "
+        "liquidity outweigh it."
+    )
+    assert check_verdict(fixed, "Negative") == []
+    assert check_verdict("Positive view on strong growth.", "Strong Positive") == []
+
+
+def test_state_verdict_opens_the_summary_with_the_rating():
+    from mizan.agents.verifier import state_verdict
+
+    draft = ReportDraft(
+        title="SABIC (2010.SR)",
+        executive_summary=SABIC_SUMMARY,
+        sections=[ReportSection(heading=h, paragraphs=["x"]) for h in "ABC"],
+    )
+    out = state_verdict(draft, "Negative", 65, "High net debt outweighs the DCF upside.")
+    assert out.executive_summary.startswith(
+        "Rating: Negative, 65% confidence. High net debt outweighs the DCF upside."
+    )
+    assert state_verdict(out, "Negative", 65, "again") is out

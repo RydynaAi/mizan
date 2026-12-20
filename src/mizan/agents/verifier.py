@@ -103,8 +103,73 @@ def check_text(
     return issues, n_sent, n_num
 
 
-def verify(draft: ReportDraft, facts: dict[str, Fact], source_ids: set[str]) -> VerificationResult:
-    """Check every sentence of the draft against the fact registry."""
+_UPBEAT = re.compile(
+    r"\b(undervalued|cheap|attractive(ly)? valued|below (its )?(fair|intrinsic) value|upside|"
+    r"strong growth|bullish)\b",
+    re.IGNORECASE,
+)
+_DOWNBEAT = re.compile(
+    r"\b(overvalued|expensive|above (its )?(fair|intrinsic) value|downside|bearish|"
+    r"weak (financial|balance)|high (net )?debt)\b",
+    re.IGNORECASE,
+)
+_RESOLVED = re.compile(
+    r"\b(outweigh\w*|offset\w*|despite|although|even though|nevertheless|matters? more|"
+    r"more than|in spite of|overshadow\w*)\b",
+    re.IGNORECASE,
+)
+
+
+def check_verdict(summary: str, rating: str) -> list[VerificationIssue]:
+    """The executive summary must state the rating and must not read as the opposite view.
+
+    A point against the rating is fine only when the summary says it is outweighed.
+    """
+    parts = sentences(summary)
+    if not parts:
+        return []
+    issues: list[VerificationIssue] = []
+    if rating.rsplit(maxsplit=1)[-1].lower() not in summary.lower():
+        issues.append(
+            VerificationIssue(
+                location="executive_summary",
+                sentence=parts[0],
+                problem=f"the summary does not state the {rating} rating",
+            )
+        )
+    side = rating.rsplit(maxsplit=1)[-1]
+    against = _UPBEAT if side == "Negative" else _DOWNBEAT if side == "Positive" else None
+    if against is not None and not _RESOLVED.search(summary):
+        issues += [
+            VerificationIssue(
+                location="executive_summary",
+                sentence=text,
+                problem=(f"this point argues against the {rating} rating; say what outweighs it"),
+            )
+            for text in parts
+            if against.search(text)
+        ]
+    return issues
+
+
+def state_verdict(draft: ReportDraft, rating: str, confidence: int, reason: str) -> ReportDraft:
+    """Open the summary with the rating and its deciding reason when the writer left it out."""
+    if rating.rsplit(maxsplit=1)[-1].lower() in draft.executive_summary.lower():
+        return draft
+    lead = f"Rating: {rating}, {confidence}% confidence."
+    if reason.strip():
+        lead += f" {reason.strip()}"
+    summary = f"{lead} {draft.executive_summary}".strip()
+    return draft.model_copy(update={"executive_summary": summary})
+
+
+def verify(
+    draft: ReportDraft,
+    facts: dict[str, Fact],
+    source_ids: set[str],
+    rating: str | None = None,
+) -> VerificationResult:
+    """Check every sentence of the draft against the fact registry, and the summary's verdict."""
     parts = [
         ("title", draft.title),
         ("executive_summary", draft.executive_summary),
@@ -121,6 +186,8 @@ def verify(draft: ReportDraft, facts: dict[str, Fact], source_ids: set[str]) -> 
         issues += found
         total_s += n_s
         total_n += n_n
+    if rating is not None:
+        issues += check_verdict(draft.executive_summary, rating)
     return VerificationResult(
         passed=not issues, checked_sentences=total_s, checked_numbers=total_n, issues=issues
     )

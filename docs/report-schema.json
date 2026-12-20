@@ -169,6 +169,12 @@
           "title": "Rationale",
           "type": "string"
         },
+        "deciding_factor": {
+          "default": "",
+          "description": "One sentence: what decides the rating and why it outweighs the strongest argument the other way, e.g. 'High net debt [F:...] outweighs the DCF upside [F:...]'",
+          "title": "Deciding Factor",
+          "type": "string"
+        },
         "key_reasons": {
           "items": {
             "$ref": "#/$defs/Claim"
@@ -803,7 +809,7 @@
   "description": "Everything the website needs to show one report. Bump SCHEMA_VERSION on breaking changes.",
   "properties": {
     "schema_version": {
-      "default": "1.1",
+      "default": "1.2",
       "title": "Schema Version",
       "type": "string"
     },

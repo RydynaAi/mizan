@@ -121,6 +121,13 @@ class DecisionDraft(BaseModel):
     rating: Rating
     confidence: int = Field(ge=0, le=100)
     rationale: str = Field(description="Why this rating, citing facts")
+    deciding_factor: str = Field(
+        default="",
+        description=(
+            "One sentence: what decides the rating and why it outweighs the strongest argument "
+            "the other way, e.g. 'High net debt [F:...] outweighs the DCF upside [F:...]'"
+        ),
+    )
     key_reasons: list[Claim] = Field(min_length=2, max_length=5)
     what_would_change_view: list[Claim] = Field(default_factory=list, max_length=3)
 
