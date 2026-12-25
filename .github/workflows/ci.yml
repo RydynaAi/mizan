@@ -62,6 +62,10 @@ jobs:
 
   windows:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -76,7 +80,7 @@ jobs:
       - name: Local website starts on Windows
         shell: pwsh
         run: |
-          uv sync --locked --extra ui
+          uv sync --locked --python ${{ matrix.python }} --extra ui
           $p = Start-Process uv -ArgumentList "run","--no-sync","mizan","serve","--no-browser","--port","7860" -PassThru
           $ok = $false
           for ($i = 0; $i -lt 60 -and -not $ok; $i++) {

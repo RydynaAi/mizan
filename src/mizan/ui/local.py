@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import argparse
 import os
+import socket
 import sys
 import tempfile
 import threading
+import time
 import webbrowser
 from pathlib import Path
 from typing import Any
@@ -86,16 +88,48 @@ def main(argv: list[str] | None = None) -> None:
     run(load_config(args.config), args.outputs, args.port, open_browser=not args.no_browser)
 
 
+def _say(text: str) -> None:
+    sys.stdout.write(f"{text}\n")
+    sys.stdout.flush()
+
+
+def port_free(port: int) -> bool:
+    """True when nothing listens on 127.0.0.1:port yet."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        return sock.connect_ex(("127.0.0.1", port)) != 0
+
+
+def _when_ready(
+    url: str, port: int, server: Any, open_browser: bool, timeout_s: float = 180.0
+) -> None:
+    """Announce the address (and open the browser) only once the server really answers."""
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if getattr(server, "started", False) and not port_free(port):
+            _say(f"Mizan is ready at {url}  (keep this window open; Ctrl+C stops it)")
+            if open_browser:
+                webbrowser.open(url)
+            return
+        time.sleep(0.3)
+    _say(f"The server is slow to start. Open {url} yourself in a minute.")
+
+
 def run(config: MizanConfig, outputs: Path, port: int, *, open_browser: bool = True) -> None:
     import uvicorn  # noqa: PLC0415
 
     url = f"http://127.0.0.1:{port}/"
+    if not port_free(port):
+        _say(f"Port {port} is already in use, perhaps by another Mizan window.")
+        _say(f"Close that window, or start on another port: mizan serve --port {port + 1}")
+        raise SystemExit(1)
+    _say("Building the website...")
     app = build_local_app(config, outputs)
-    sys.stdout.write(f"Mizan is running at {url}  (press Ctrl+C to stop)\n")
-    sys.stdout.flush()
-    if open_browser:
-        threading.Timer(1.5, webbrowser.open, [url]).start()
-    uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
+    _say(f"Starting the server on {url} ...")
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    threading.Thread(
+        target=_when_ready, args=(url, port, server, open_browser), daemon=True
+    ).start()
+    server.run()
 
 
 if __name__ == "__main__":

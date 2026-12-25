@@ -117,7 +117,8 @@ if ($installed -notmatch [regex]::Escape($Model)) {
 
 # --- Mizan ------------------------------------------------------------------------------
 Say "Preparing Mizan (the first run downloads its Python packages)"
-if ($Lite) { uv sync --extra ui } else { uv sync --extra ui --extra ml }
+# Python 3.12 is what Mizan is tested with on Windows; uv downloads it if needed.
+if ($Lite) { uv sync --python 3.12 --extra ui } else { uv sync --python 3.12 --extra ui --extra ml }
 if ($LASTEXITCODE -ne 0) { throw "Installing Mizan's packages failed." }
 
 $env:MIZAN_LLM__PROVIDER = "ollama"
@@ -131,5 +132,9 @@ if ($Lite) {
 }
 $env:GRADIO_ANALYTICS_ENABLED = "False"
 
-Say "Opening Mizan at http://127.0.0.1:$Port  (keep this window open; Ctrl+C stops it)"
+Say "Starting Mizan. The browser opens by itself when it is ready (up to a minute the first time)."
 uv run --no-sync mizan serve --port $Port
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "`nMizan stopped with an error (code $LASTEXITCODE). Please send a screenshot of this window." -ForegroundColor Red
+    exit $LASTEXITCODE
+}
